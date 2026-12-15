@@ -1,0 +1,2804 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "vulnscanner API",
+    "description": "Backend API for scanning repositories, container images, and Helm stacks with vulnscanner.",
+    "version": "0.2.0"
+  },
+  "paths": {
+    "/api/health": {
+      "get": {
+        "tags": [
+          "system"
+        ],
+        "summary": "Get Health",
+        "operationId": "getHealth",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/scans": {
+      "get": {
+        "tags": [
+          "scans"
+        ],
+        "summary": "List Scans",
+        "operationId": "listScans",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ScanSummaryItem"
+                  },
+                  "type": "array",
+                  "title": "Response Listscans"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "scans"
+        ],
+        "summary": "Create Scan",
+        "operationId": "createScan",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScanCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanDetailResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/scans/{scan_id}": {
+      "get": {
+        "tags": [
+          "scans"
+        ],
+        "summary": "Get Scan",
+        "operationId": "getScan",
+        "parameters": [
+          {
+            "name": "scan_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Scan Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanDetailResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "scans"
+        ],
+        "summary": "Delete Scan",
+        "operationId": "deleteScan",
+        "parameters": [
+          {
+            "name": "scan_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Scan Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/scans/{scan_id}/cancel": {
+      "post": {
+        "tags": [
+          "scans"
+        ],
+        "summary": "Cancel Scan",
+        "operationId": "cancelScan",
+        "parameters": [
+          {
+            "name": "scan_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Scan Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanDetailResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/scans/{scan_id}/tags": {
+      "post": {
+        "tags": [
+          "scans"
+        ],
+        "summary": "Submit Scan Tags",
+        "operationId": "submitScanTags",
+        "parameters": [
+          {
+            "name": "scan_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Scan Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubmitTagsRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanDetailResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        }
+      }
+    },
+    "/api/scans/{scan_id}/values": {
+      "post": {
+        "tags": [
+          "scans"
+        ],
+        "summary": "Submit Scan Values",
+        "operationId": "submitScanValues",
+        "parameters": [
+          {
+            "name": "scan_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Scan Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubmitValuesRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanDetailResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        }
+      }
+    },
+    "/api/scans/{scan_id}/report/{fmt}": {
+      "get": {
+        "tags": [
+          "scans"
+        ],
+        "summary": "Download Scan Report",
+        "operationId": "downloadScanReport",
+        "parameters": [
+          {
+            "name": "scan_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Scan Id"
+            }
+          },
+          {
+            "name": "fmt",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "json",
+                "markdown",
+                "sarif",
+                "cyclonedx"
+              ],
+              "type": "string",
+              "title": "Fmt"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/octet-stream": {}
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/scans/{scan_id}/events": {
+      "get": {
+        "tags": [
+          "scans"
+        ],
+        "summary": "Stream Scan Events",
+        "operationId": "streamScanEvents",
+        "parameters": [
+          {
+            "name": "scan_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Scan Id"
+            }
+          },
+          {
+            "name": "Last-Event-ID",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Last-Event-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "text/event-stream": {}
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/inspect": {
+      "post": {
+        "tags": [
+          "stacks"
+        ],
+        "summary": "Inspect Stack",
+        "operationId": "inspectStack",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScanCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InspectionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/stack/deployments": {
+      "post": {
+        "tags": [
+          "stacks"
+        ],
+        "summary": "Discover Deployments",
+        "operationId": "discoverDeployments",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeploymentsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeploymentsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/fs/browse": {
+      "get": {
+        "tags": [
+          "system"
+        ],
+        "summary": "Browse Filesystem",
+        "operationId": "browseFilesystem",
+        "parameters": [
+          {
+            "name": "path",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Directory to list; defaults to WORKSPACE_ROOT or server cwd",
+              "default": "",
+              "title": "Path"
+            },
+            "description": "Directory to list; defaults to WORKSPACE_ROOT or server cwd"
+          },
+          {
+            "name": "include_files",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Include files in addition to directories",
+              "default": true,
+              "title": "Include Files"
+            },
+            "description": "Include files in addition to directories"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrowseResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/scans/{scan_id}/plan": {
+      "post": {
+        "tags": [
+          "plans"
+        ],
+        "summary": "Create Scan Plan",
+        "operationId": "createScanPlan",
+        "parameters": [
+          {
+            "name": "scan_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Scan Id"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FixPlanResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "plans"
+        ],
+        "summary": "Get Scan Plan",
+        "operationId": "getScanPlan",
+        "parameters": [
+          {
+            "name": "scan_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Scan Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FixPlanResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/scans/{scan_id}/plan/cancel": {
+      "post": {
+        "tags": [
+          "plans"
+        ],
+        "summary": "Cancel Scan Plan",
+        "operationId": "cancelScanPlan",
+        "parameters": [
+          {
+            "name": "scan_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Scan Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FixPlanResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/scans/{scan_id}/plan/download/{fmt}": {
+      "get": {
+        "tags": [
+          "plans"
+        ],
+        "summary": "Download Scan Plan",
+        "operationId": "downloadScanPlan",
+        "parameters": [
+          {
+            "name": "scan_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Scan Id"
+            }
+          },
+          {
+            "name": "fmt",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "markdown",
+                "json",
+                "renovate"
+              ],
+              "type": "string",
+              "title": "Fmt"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/octet-stream": {}
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ApiErrorResponse": {
+        "properties": {
+          "detail": {
+            "type": "string",
+            "title": "Detail"
+          },
+          "hint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hint"
+          },
+          "field_errors": {
+            "items": {
+              "$ref": "#/components/schemas/FieldValidationError"
+            },
+            "type": "array",
+            "title": "Field Errors"
+          }
+        },
+        "type": "object",
+        "required": [
+          "detail"
+        ],
+        "title": "ApiErrorResponse"
+      },
+      "BrowseResponse": {
+        "properties": {
+          "current_path": {
+            "type": "string",
+            "title": "Current Path"
+          },
+          "parent_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Path"
+          },
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/FsEntrySchema"
+            },
+            "type": "array",
+            "title": "Entries"
+          }
+        },
+        "type": "object",
+        "required": [
+          "current_path"
+        ],
+        "title": "BrowseResponse"
+      },
+      "ChartInfoSchema": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version",
+            "default": ""
+          },
+          "dependencies": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Dependencies"
+          }
+        },
+        "type": "object",
+        "required": [
+          "path",
+          "name"
+        ],
+        "title": "ChartInfoSchema"
+      },
+      "ComponentSchema": {
+        "properties": {
+          "purl": {
+            "type": "string",
+            "title": "Purl"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "ecosystem": {
+            "type": "string",
+            "title": "Ecosystem"
+          },
+          "relation": {
+            "type": "string",
+            "title": "Relation",
+            "default": ""
+          },
+          "resolved": {
+            "type": "boolean",
+            "title": "Resolved",
+            "default": true
+          },
+          "sources": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Sources"
+          },
+          "source_package": {
+            "type": "string",
+            "title": "Source Package",
+            "default": ""
+          },
+          "cpe": {
+            "type": "string",
+            "title": "Cpe",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "purl",
+          "name",
+          "version",
+          "ecosystem"
+        ],
+        "title": "ComponentSchema"
+      },
+      "DeploymentsRequest": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "title": "Path",
+            "default": ""
+          },
+          "git_url": {
+            "type": "string",
+            "title": "Git Url",
+            "default": ""
+          },
+          "git_ref": {
+            "type": "string",
+            "title": "Git Ref",
+            "default": ""
+          },
+          "config_file": {
+            "type": "string",
+            "title": "Config File",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "title": "DeploymentsRequest"
+      },
+      "DeploymentsResponse": {
+        "properties": {
+          "deployments": {
+            "items": {
+              "$ref": "#/components/schemas/GitOpsDeploymentSchema"
+            },
+            "type": "array",
+            "title": "Deployments"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "title": "DeploymentsResponse"
+      },
+      "FieldValidationError": {
+        "properties": {
+          "field": {
+            "type": "string",
+            "title": "Field"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "field",
+          "message"
+        ],
+        "title": "FieldValidationError"
+      },
+      "FindingSchema": {
+        "properties": {
+          "component": {
+            "$ref": "#/components/schemas/ComponentSchema"
+          },
+          "vulnerability": {
+            "$ref": "#/components/schemas/VulnerabilitySchema"
+          }
+        },
+        "type": "object",
+        "required": [
+          "component",
+          "vulnerability"
+        ],
+        "title": "FindingSchema"
+      },
+      "FixNotPlannedSchema": {
+        "properties": {
+          "ecosystem": {
+            "type": "string",
+            "title": "Ecosystem"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "hint": {
+            "type": "string",
+            "title": "Hint",
+            "default": ""
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "CRITICAL",
+              "HIGH",
+              "MEDIUM",
+              "LOW",
+              "UNKNOWN"
+            ],
+            "title": "Severity"
+          },
+          "advisories": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Advisories"
+          },
+          "sources": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Sources"
+          },
+          "target": {
+            "type": "string",
+            "title": "Target",
+            "default": ""
+          },
+          "next_major": {
+            "type": "string",
+            "title": "Next Major",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "ecosystem",
+          "name",
+          "version",
+          "reason",
+          "severity"
+        ],
+        "title": "FixNotPlannedSchema"
+      },
+      "FixPlanDataSchema": {
+        "properties": {
+          "root": {
+            "type": "string",
+            "title": "Root"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/FixStepSchema"
+            },
+            "type": "array",
+            "title": "Steps"
+          },
+          "not_planned": {
+            "items": {
+              "$ref": "#/components/schemas/FixNotPlannedSchema"
+            },
+            "type": "array",
+            "title": "Not Planned"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/FixPlanSummarySchema"
+          }
+        },
+        "type": "object",
+        "required": [
+          "root",
+          "summary"
+        ],
+        "title": "FixPlanDataSchema"
+      },
+      "FixPlanResponse": {
+        "properties": {
+          "scan_id": {
+            "type": "string",
+            "title": "Scan Id"
+          },
+          "target": {
+            "type": "string",
+            "title": "Target"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "running",
+              "done",
+              "failed",
+              "cancelled"
+            ],
+            "title": "Status"
+          },
+          "plan": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FixPlanDataSchema"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "error_hint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Hint"
+          },
+          "download_formats": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "markdown",
+                "json",
+                "renovate"
+              ]
+            },
+            "type": "array",
+            "title": "Download Formats"
+          }
+        },
+        "type": "object",
+        "required": [
+          "scan_id",
+          "target",
+          "status"
+        ],
+        "title": "FixPlanResponse"
+      },
+      "FixPlanSummarySchema": {
+        "properties": {
+          "steps": {
+            "type": "integer",
+            "title": "Steps",
+            "default": 0
+          },
+          "patch": {
+            "type": "integer",
+            "title": "Patch",
+            "default": 0
+          },
+          "minor": {
+            "type": "integer",
+            "title": "Minor",
+            "default": 0
+          },
+          "fixes": {
+            "type": "integer",
+            "title": "Fixes",
+            "default": 0
+          },
+          "not_planned": {
+            "type": "integer",
+            "title": "Not Planned",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "title": "FixPlanSummarySchema"
+      },
+      "FixStepSchema": {
+        "properties": {
+          "ecosystem": {
+            "type": "string",
+            "title": "Ecosystem"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "current": {
+            "type": "string",
+            "title": "Current"
+          },
+          "target": {
+            "type": "string",
+            "title": "Target"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "CRITICAL",
+              "HIGH",
+              "MEDIUM",
+              "LOW",
+              "UNKNOWN"
+            ],
+            "title": "Severity"
+          },
+          "files": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Files"
+          },
+          "sources": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Sources"
+          },
+          "fixes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Fixes"
+          },
+          "remaining": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Remaining"
+          },
+          "added": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Added"
+          },
+          "checked": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Checked"
+          },
+          "next_major": {
+            "type": "string",
+            "title": "Next Major",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "ecosystem",
+          "name",
+          "current",
+          "target",
+          "kind",
+          "severity"
+        ],
+        "title": "FixStepSchema"
+      },
+      "FsEntrySchema": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "is_dir": {
+            "type": "boolean",
+            "title": "Is Dir"
+          },
+          "is_chart": {
+            "type": "boolean",
+            "title": "Is Chart",
+            "default": false
+          },
+          "is_values": {
+            "type": "boolean",
+            "title": "Is Values",
+            "default": false
+          },
+          "is_config": {
+            "type": "boolean",
+            "title": "Is Config",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "path",
+          "is_dir"
+        ],
+        "title": "FsEntrySchema"
+      },
+      "GitOpsDeploymentSchema": {
+        "properties": {
+          "product": {
+            "type": "string",
+            "title": "Product"
+          },
+          "dir": {
+            "type": "string",
+            "title": "Dir"
+          },
+          "chart": {
+            "type": "string",
+            "title": "Chart"
+          },
+          "local_chart": {
+            "type": "string",
+            "title": "Local Chart",
+            "default": ""
+          },
+          "subchart": {
+            "type": "boolean",
+            "title": "Subchart",
+            "default": false
+          },
+          "stages": {
+            "items": {
+              "$ref": "#/components/schemas/GitOpsStageSchema"
+            },
+            "type": "array",
+            "title": "Stages"
+          }
+        },
+        "type": "object",
+        "required": [
+          "product",
+          "dir",
+          "chart"
+        ],
+        "title": "GitOpsDeploymentSchema"
+      },
+      "GitOpsStageSchema": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "dir": {
+            "type": "string",
+            "title": "Dir"
+          },
+          "values": {
+            "type": "string",
+            "title": "Values",
+            "default": ""
+          },
+          "values_spec": {
+            "type": "string",
+            "title": "Values Spec",
+            "default": ""
+          },
+          "chart": {
+            "type": "string",
+            "title": "Chart",
+            "default": ""
+          },
+          "version": {
+            "type": "string",
+            "title": "Version",
+            "default": ""
+          },
+          "issue": {
+            "type": "string",
+            "title": "Issue",
+            "default": ""
+          },
+          "is_current": {
+            "type": "boolean",
+            "title": "Is Current",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "dir"
+        ],
+        "title": "GitOpsStageSchema"
+      },
+      "GitValuesFile": {
+        "properties": {
+          "git_url": {
+            "type": "string",
+            "title": "Git Url",
+            "description": "Git repository URL containing the values file (e.g. https://github.com/org/gitops-repo.git)"
+          },
+          "git_ref": {
+            "type": "string",
+            "title": "Git Ref",
+            "description": "Optional Git branch or tag in the values repository",
+            "default": ""
+          },
+          "path": {
+            "type": "string",
+            "title": "Path",
+            "description": "Relative path to the values YAML file inside the repository (e.g. envs/prod/values.yaml)"
+          },
+          "key": {
+            "type": "string",
+            "title": "Key",
+            "description": "Optional nested key path (like file.yaml#key) to select a sub-map inside the YAML file",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "git_url",
+          "path"
+        ],
+        "title": "GitValuesFile"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "HealthResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "ok",
+            "title": "Status",
+            "default": "ok"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "vulnscanner_version": {
+            "type": "string",
+            "title": "Vulnscanner Version"
+          },
+          "workspace_root": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Workspace Root"
+          }
+        },
+        "type": "object",
+        "required": [
+          "version",
+          "vulnscanner_version"
+        ],
+        "title": "HealthResponse"
+      },
+      "IgnoredSchema": {
+        "properties": {
+          "component": {
+            "$ref": "#/components/schemas/ComponentSchema"
+          },
+          "vulnerability": {
+            "$ref": "#/components/schemas/VulnerabilitySchema"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason",
+            "default": ""
+          },
+          "until": {
+            "type": "string",
+            "title": "Until",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "component",
+          "vulnerability"
+        ],
+        "title": "IgnoredSchema"
+      },
+      "ImageResultSchema": {
+        "properties": {
+          "ref": {
+            "type": "string",
+            "title": "Ref"
+          },
+          "requested": {
+            "type": "string",
+            "title": "Requested",
+            "default": ""
+          },
+          "digest": {
+            "type": "string",
+            "title": "Digest",
+            "default": ""
+          },
+          "origins": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Origins"
+          },
+          "packages": {
+            "type": "integer",
+            "title": "Packages",
+            "default": 0
+          },
+          "error": {
+            "type": "string",
+            "title": "Error",
+            "default": ""
+          },
+          "hint": {
+            "type": "string",
+            "title": "Hint",
+            "default": ""
+          },
+          "helm_chart": {
+            "type": "boolean",
+            "title": "Helm Chart",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "ref"
+        ],
+        "title": "ImageResultSchema"
+      },
+      "InlineValuesFile": {
+        "properties": {
+          "filename": {
+            "type": "string",
+            "title": "Filename",
+            "description": "Original filename of the imported YAML values file",
+            "default": "values.yaml"
+          },
+          "content": {
+            "type": "string",
+            "title": "Content",
+            "description": "Raw YAML content of the imported values file"
+          },
+          "key": {
+            "type": "string",
+            "title": "Key",
+            "description": "Optional nested key path (like file.yaml#key) to select a sub-map inside the YAML file",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "content"
+        ],
+        "title": "InlineValuesFile"
+      },
+      "InspectImageSchema": {
+        "properties": {
+          "ref": {
+            "type": "string",
+            "title": "Ref"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "members": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Members"
+          },
+          "hint": {
+            "type": "string",
+            "title": "Hint",
+            "default": ""
+          },
+          "digest": {
+            "type": "string",
+            "title": "Digest",
+            "default": ""
+          },
+          "tag_key": {
+            "type": "string",
+            "title": "Tag Key",
+            "default": ""
+          },
+          "app_version": {
+            "type": "string",
+            "title": "App Version",
+            "default": ""
+          },
+          "test": {
+            "type": "boolean",
+            "title": "Test",
+            "default": false
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Tags"
+          },
+          "similar": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Similar"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ref",
+          "status"
+        ],
+        "title": "InspectImageSchema"
+      },
+      "InspectWorkloadSchema": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "containers": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Containers"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "status"
+        ],
+        "title": "InspectWorkloadSchema"
+      },
+      "InspectionResponse": {
+        "properties": {
+          "stack": {
+            "$ref": "#/components/schemas/StackSchema"
+          },
+          "images": {
+            "items": {
+              "$ref": "#/components/schemas/InspectImageSchema"
+            },
+            "type": "array",
+            "title": "Images"
+          },
+          "workloads": {
+            "items": {
+              "$ref": "#/components/schemas/InspectWorkloadSchema"
+            },
+            "type": "array",
+            "title": "Workloads"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings"
+          },
+          "chart_info": {
+            "items": {
+              "$ref": "#/components/schemas/ChartInfoSchema"
+            },
+            "type": "array",
+            "title": "Chart Info"
+          }
+        },
+        "type": "object",
+        "required": [
+          "stack"
+        ],
+        "title": "InspectionResponse"
+      },
+      "MissingTagSchema": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "image": {
+            "type": "string",
+            "title": "Image"
+          },
+          "tag_key": {
+            "type": "string",
+            "title": "Tag Key"
+          },
+          "app_version": {
+            "type": "string",
+            "title": "App Version",
+            "default": ""
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Tags"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "image",
+          "tag_key"
+        ],
+        "title": "MissingTagSchema"
+      },
+      "PlaceholderSchema": {
+        "properties": {
+          "token": {
+            "type": "string",
+            "title": "Token"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "images": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Images"
+          },
+          "value": {
+            "type": "string",
+            "title": "Value",
+            "default": ""
+          },
+          "suggestions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Suggestions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "token",
+          "name"
+        ],
+        "title": "PlaceholderSchema"
+      },
+      "ProgressEventSchema": {
+        "properties": {
+          "seq": {
+            "type": "integer",
+            "title": "Seq"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "phase",
+              "step",
+              "warning"
+            ],
+            "title": "Kind"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "current": {
+            "type": "integer",
+            "title": "Current",
+            "default": 0
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "seq",
+          "kind",
+          "message"
+        ],
+        "title": "ProgressEventSchema"
+      },
+      "ScanCreateRequest": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "repository",
+              "image",
+              "stack"
+            ],
+            "title": "Kind",
+            "description": "What type of target to scan",
+            "default": "repository"
+          },
+          "path": {
+            "type": "string",
+            "title": "Path",
+            "description": "Local repository/Helm chart folder path, or optional subfolder when git_url is set",
+            "default": ""
+          },
+          "git_url": {
+            "type": "string",
+            "title": "Git Url",
+            "description": "Git repository URL to shallow-clone and scan (e.g. https://github.com/org/repo.git)",
+            "default": ""
+          },
+          "git_ref": {
+            "type": "string",
+            "title": "Git Ref",
+            "description": "Optional Git branch or tag to check out when scanning a Git repository",
+            "default": ""
+          },
+          "no_images": {
+            "type": "boolean",
+            "title": "No Images",
+            "description": "Repository scan only: skip scanning container images referenced in Dockerfiles",
+            "default": false
+          },
+          "extra_images": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Extra Images",
+            "description": "Additional container image references to scan alongside the target"
+          },
+          "ref": {
+            "type": "string",
+            "title": "Ref",
+            "description": "Container image reference (e.g. nginx:1.27 or acr.io/app@sha256:...)",
+            "default": ""
+          },
+          "chart": {
+            "type": "string",
+            "title": "Chart",
+            "description": "Remote Helm chart reference (e.g. oci://registry/path/chart)",
+            "default": ""
+          },
+          "version": {
+            "type": "string",
+            "title": "Version",
+            "description": "Helm chart version (for remote charts)",
+            "default": ""
+          },
+          "values": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Values",
+            "description": "Helm values files (path/to/values.yaml or file.yaml#key)"
+          },
+          "inline_values": {
+            "items": {
+              "$ref": "#/components/schemas/InlineValuesFile"
+            },
+            "type": "array",
+            "title": "Inline Values",
+            "description": "Imported or pasted Helm values YAML files (applied after path-based values files)"
+          },
+          "git_values": {
+            "items": {
+              "$ref": "#/components/schemas/GitValuesFile"
+            },
+            "type": "array",
+            "title": "Git Values",
+            "description": "Helm values YAML files pulled from external Git repositories (e.g. a separate GitOps repo)"
+          },
+          "sets": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Sets",
+            "description": "Helm --set key=value overrides (e.g. api.image.tag -> 1.2.3)"
+          },
+          "subst": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Subst",
+            "description": "Placeholder substitutions (e.g. myRegistry -> registry.example.com)"
+          },
+          "stage": {
+            "type": "string",
+            "title": "Stage",
+            "description": "Optional GitOps deployment stage name (e.g. dev, staging, prod)",
+            "default": ""
+          },
+          "no_repo": {
+            "type": "boolean",
+            "title": "No Repo",
+            "description": "Helm stack only: skip scanning the chart repository's source dependencies",
+            "default": false
+          },
+          "allow_missing_values": {
+            "type": "boolean",
+            "title": "Allow Missing Values",
+            "description": "Helm stack only: proceed with scan even if deploy-time {{...}} placeholders are unresolved",
+            "default": false
+          },
+          "config_file": {
+            "type": "string",
+            "title": "Config File",
+            "description": "Optional path to a .vulnscanner.yaml config file (defaults to the folder's .vulnscanner.yaml)",
+            "default": ""
+          },
+          "fail_on": {
+            "type": "string",
+            "enum": [
+              "",
+              "low",
+              "medium",
+              "high",
+              "critical"
+            ],
+            "title": "Fail On",
+            "description": "Minimum severity that fails the quality gate (empty uses config default)",
+            "default": ""
+          },
+          "fail_on_unchecked": {
+            "type": "boolean",
+            "title": "Fail On Unchecked",
+            "description": "Fail the quality gate if any image or stack member could not be checked",
+            "default": false
+          }
+        },
+        "type": "object",
+        "title": "ScanCreateRequest"
+      },
+      "ScanDetailResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "running",
+              "done",
+              "failed",
+              "needs_tags",
+              "needs_values",
+              "cancelled"
+            ],
+            "title": "Status"
+          },
+          "target": {
+            "type": "string",
+            "title": "Target"
+          },
+          "request": {
+            "$ref": "#/components/schemas/ScanCreateRequest"
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/ProgressEventSchema"
+            },
+            "type": "array",
+            "title": "Events"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScanResultSchema"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "missing_tags": {
+            "items": {
+              "$ref": "#/components/schemas/MissingTagSchema"
+            },
+            "type": "array",
+            "title": "Missing Tags"
+          },
+          "missing_placeholders": {
+            "items": {
+              "$ref": "#/components/schemas/PlaceholderSchema"
+            },
+            "type": "array",
+            "title": "Missing Placeholders"
+          },
+          "helm_chart_ref": {
+            "type": "boolean",
+            "title": "Helm Chart Ref",
+            "default": false
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "error_hint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Hint"
+          },
+          "report_formats": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "json",
+                "markdown",
+                "sarif",
+                "cyclonedx"
+              ]
+            },
+            "type": "array",
+            "title": "Report Formats"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "status",
+          "target",
+          "request"
+        ],
+        "title": "ScanDetailResponse"
+      },
+      "ScanResultSchema": {
+        "properties": {
+          "root": {
+            "type": "string",
+            "title": "Root"
+          },
+          "started_at": {
+            "type": "string",
+            "title": "Started At",
+            "default": ""
+          },
+          "duration_ms": {
+            "type": "integer",
+            "title": "Duration Ms",
+            "default": 0
+          },
+          "components": {
+            "items": {
+              "$ref": "#/components/schemas/ComponentSchema"
+            },
+            "type": "array",
+            "title": "Components"
+          },
+          "findings": {
+            "items": {
+              "$ref": "#/components/schemas/FindingSchema"
+            },
+            "type": "array",
+            "title": "Findings"
+          },
+          "ignored": {
+            "items": {
+              "$ref": "#/components/schemas/IgnoredSchema"
+            },
+            "type": "array",
+            "title": "Ignored"
+          },
+          "images": {
+            "items": {
+              "$ref": "#/components/schemas/ImageResultSchema"
+            },
+            "type": "array",
+            "title": "Images"
+          },
+          "stack": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StackSchema"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "charts": {
+            "items": {
+              "$ref": "#/components/schemas/ChartInfoSchema"
+            },
+            "type": "array",
+            "title": "Charts"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/ScanSummarySchema"
+          }
+        },
+        "type": "object",
+        "required": [
+          "root",
+          "summary"
+        ],
+        "title": "ScanResultSchema"
+      },
+      "ScanSummaryItem": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "repository",
+              "image",
+              "stack"
+            ],
+            "title": "Kind"
+          },
+          "target": {
+            "type": "string",
+            "title": "Target"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "running",
+              "done",
+              "failed",
+              "needs_tags",
+              "needs_values",
+              "cancelled"
+            ],
+            "title": "Status"
+          },
+          "findings_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Findings Count"
+          },
+          "unchecked_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unchecked Count"
+          },
+          "gate_failed": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gate Failed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "target",
+          "status"
+        ],
+        "title": "ScanSummaryItem"
+      },
+      "ScanSummarySchema": {
+        "properties": {
+          "packages": {
+            "type": "integer",
+            "title": "Packages"
+          },
+          "findings": {
+            "type": "integer",
+            "title": "Findings"
+          },
+          "affected_packages": {
+            "type": "integer",
+            "title": "Affected Packages"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/SeverityCountsSchema"
+          },
+          "ignored": {
+            "type": "integer",
+            "title": "Ignored"
+          },
+          "unchecked": {
+            "items": {
+              "$ref": "#/components/schemas/UncheckedSchema"
+            },
+            "type": "array",
+            "title": "Unchecked"
+          },
+          "fail_on": {
+            "type": "string",
+            "title": "Fail On",
+            "default": ""
+          },
+          "fail_on_unchecked": {
+            "type": "boolean",
+            "title": "Fail On Unchecked",
+            "default": false
+          },
+          "at_or_above_fail_on": {
+            "type": "integer",
+            "title": "At Or Above Fail On",
+            "default": 0
+          },
+          "failed": {
+            "type": "boolean",
+            "title": "Failed",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "packages",
+          "findings",
+          "affected_packages",
+          "counts",
+          "ignored"
+        ],
+        "title": "ScanSummarySchema"
+      },
+      "SeverityCountsSchema": {
+        "properties": {
+          "critical": {
+            "type": "integer",
+            "title": "Critical",
+            "default": 0
+          },
+          "high": {
+            "type": "integer",
+            "title": "High",
+            "default": 0
+          },
+          "medium": {
+            "type": "integer",
+            "title": "Medium",
+            "default": 0
+          },
+          "low": {
+            "type": "integer",
+            "title": "Low",
+            "default": 0
+          },
+          "unknown": {
+            "type": "integer",
+            "title": "Unknown",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "title": "SeverityCountsSchema"
+      },
+      "StackMemberSchema": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "image": {
+            "type": "string",
+            "title": "Image"
+          },
+          "requested": {
+            "type": "string",
+            "title": "Requested",
+            "default": ""
+          },
+          "packages": {
+            "type": "integer",
+            "title": "Packages",
+            "default": 0
+          },
+          "counts": {
+            "$ref": "#/components/schemas/SeverityCountsSchema"
+          },
+          "error": {
+            "type": "string",
+            "title": "Error",
+            "default": ""
+          },
+          "hint": {
+            "type": "string",
+            "title": "Hint",
+            "default": ""
+          },
+          "tag_from": {
+            "type": "string",
+            "title": "Tag From",
+            "default": ""
+          },
+          "tag_key": {
+            "type": "string",
+            "title": "Tag Key",
+            "default": ""
+          },
+          "needs_tag": {
+            "type": "boolean",
+            "title": "Needs Tag",
+            "default": false
+          },
+          "app_version": {
+            "type": "string",
+            "title": "App Version",
+            "default": ""
+          },
+          "test": {
+            "type": "boolean",
+            "title": "Test",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "kind",
+          "image"
+        ],
+        "title": "StackMemberSchema"
+      },
+      "StackSchema": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "rendered": {
+            "type": "boolean",
+            "title": "Rendered"
+          },
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/StackMemberSchema"
+            },
+            "type": "array",
+            "title": "Members"
+          },
+          "placeholders": {
+            "items": {
+              "$ref": "#/components/schemas/PlaceholderSchema"
+            },
+            "type": "array",
+            "title": "Placeholders"
+          },
+          "gitops": {
+            "type": "string",
+            "title": "Gitops",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "rendered"
+        ],
+        "title": "StackSchema"
+      },
+      "SubmitTagsRequest": {
+        "properties": {
+          "tags": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Tags",
+            "description": "Map of Helm values key (tag_key) to deployed image tag"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tags"
+        ],
+        "title": "SubmitTagsRequest"
+      },
+      "SubmitValuesRequest": {
+        "properties": {
+          "tags": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Tags",
+            "description": "Map of Helm values key (tag_key) to deployed image tag"
+          },
+          "subst": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Subst",
+            "description": "Map of deploy-time placeholder name to value"
+          },
+          "allow_missing_values": {
+            "type": "boolean",
+            "title": "Allow Missing Values",
+            "description": "Proceed with scan even if some placeholders remain unresolved",
+            "default": false
+          }
+        },
+        "type": "object",
+        "title": "SubmitValuesRequest"
+      },
+      "UncheckedSchema": {
+        "properties": {
+          "target": {
+            "type": "string",
+            "title": "Target"
+          },
+          "error": {
+            "type": "string",
+            "title": "Error"
+          },
+          "hint": {
+            "type": "string",
+            "title": "Hint",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "target",
+          "error"
+        ],
+        "title": "UncheckedSchema"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      },
+      "VulnerabilitySchema": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "summary": {
+            "type": "string",
+            "title": "Summary",
+            "default": ""
+          },
+          "aliases": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Aliases"
+          },
+          "upstream": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Upstream"
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "CRITICAL",
+              "HIGH",
+              "MEDIUM",
+              "LOW",
+              "UNKNOWN"
+            ],
+            "title": "Severity",
+            "default": "UNKNOWN"
+          },
+          "score": {
+            "type": "number",
+            "title": "Score",
+            "default": 0.0
+          },
+          "vector": {
+            "type": "string",
+            "title": "Vector",
+            "default": ""
+          },
+          "severity_source": {
+            "type": "string",
+            "title": "Severity Source",
+            "default": ""
+          },
+          "fixed": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Fixed"
+          },
+          "references": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "References"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "title": "VulnerabilitySchema"
+      }
+    }
+  }
+}
