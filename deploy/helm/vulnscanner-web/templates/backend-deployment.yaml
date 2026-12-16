@@ -45,6 +45,10 @@ spec:
             capabilities:
               drop: ["ALL"]
           env:
+            - name: HOME
+              value: "/tmp"
+            - name: TMPDIR
+              value: "/tmp"
             - name: VULNSCANNER_DATA_DIR
               value: "/data"
             - name: VULNSCANNER_TMP_DIR
@@ -98,7 +102,7 @@ spec:
             - name: data
               mountPath: /data
             - name: tmp
-              mountPath: /tmp/vulnscanner
+              mountPath: /tmp
             {{- if or .Values.masterKey.existingSecret .Values.masterKey.value }}
             - name: master-key
               mountPath: /run/secrets/master-key
