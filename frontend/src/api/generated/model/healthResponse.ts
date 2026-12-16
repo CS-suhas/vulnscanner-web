@@ -12,4 +12,6 @@ export interface HealthResponse {
   version: string;
   vulnscanner_version: string;
   workspace_root?: HealthResponseWorkspaceRoot;
+  disable_local_fs?: boolean;
+  oidc_enabled?: boolean;
 }

@@ -17,9 +17,9 @@ export function HelpTrigger({ topicId, label, onOpenHelp }: HelpTriggerProps) {
       }}
       title={`Open guide: ${label ?? topicId}`}
       aria-label={`Help for ${label ?? topicId}`}
-      className="inline-flex items-center gap-1 rounded-full p-0.5 text-slate-400 transition hover:bg-indigo-50 hover:text-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
+      className="inline-flex items-center gap-1 rounded p-0.5 text-zinc-400 transition hover:bg-zinc-200/70 hover:text-zinc-800 focus:outline-none focus:ring-2 focus:ring-zinc-900/20"
     >
-      <HelpCircle className="h-4 w-4" />
+      <HelpCircle className="h-3.5 w-3.5" />
       {label ? <span className="text-xs font-medium">{label}</span> : null}
     </button>
   );

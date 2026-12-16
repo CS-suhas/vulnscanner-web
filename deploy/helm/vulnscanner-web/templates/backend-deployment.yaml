@@ -1,0 +1,187 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "vulnscanner-web.fullname" . }}-backend
+  labels:
+    {{- include "vulnscanner-web.labels" . | nindent 4 }}
+    app.kubernetes.io/component: backend
+spec:
+  # SQLite on a ReadWriteOnce PVC requires a single writer pod and Recreate rollout strategy.
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: {{ include "vulnscanner-web.name" . }}
+      app.kubernetes.io/instance: {{ .Release.Name }}
+      app.kubernetes.io/component: backend
+  template:
+    metadata:
+      labels:
+        {{- include "vulnscanner-web.labels" . | nindent 8 }}
+        app.kubernetes.io/component: backend
+    spec:
+      serviceAccountName: {{ include "vulnscanner-web.serviceAccountName" . }}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: backend
+          image: "{{ .Values.backend.image.repository }}:{{ .Values.backend.image.tag }}"
+          imagePullPolicy: {{ .Values.backend.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.backend.port }}
+              protocol: TCP
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            capabilities:
+              drop: ["ALL"]
+          env:
+            - name: VULNSCANNER_DATA_DIR
+              value: "/data"
+            - name: VULNSCANNER_TMP_DIR
+              value: "/tmp/vulnscanner"
+            - name: VULNSCANNER_SECRETS_DIR
+              value: "/run/secrets/vulnscanner"
+            {{- if or .Values.masterKey.existingSecret .Values.masterKey.value }}
+            - name: VULNSCANNER_MASTER_KEY_FILE
+              value: "/run/secrets/master-key/{{ .Values.masterKey.existingSecretKey }}"
+            {{- end }}
+            - name: VULNSCANNER_DISABLE_LOCAL_FS
+              value: {{ .Values.backend.env.disableLocalFs | quote }}
+            - name: VULNSCANNER_MAX_CONCURRENT_SCANS
+              value: {{ .Values.backend.env.maxConcurrentScans | quote }}
+            - name: VULNSCANNER_MAX_SAVED_JOBS
+              value: {{ .Values.backend.env.maxSavedJobs | quote }}
+            - name: LOG_FORMAT
+              value: {{ .Values.backend.env.logFormat | quote }}
+            - name: LOG_LEVEL
+              value: {{ .Values.backend.env.logLevel | quote }}
+            {{- if .Values.backend.env.corsOrigins }}
+            - name: CORS_ORIGINS
+              value: {{ .Values.backend.env.corsOrigins | quote }}
+            {{- end }}
+            - name: OIDC_ENABLED
+              value: {{ .Values.oidc.enabled | quote }}
+            {{- if .Values.oidc.enabled }}
+            - name: OIDC_ISSUER_URL
+              value: {{ .Values.oidc.issuerUrl | quote }}
+            - name: OIDC_CLIENT_ID
+              value: {{ .Values.oidc.clientId | quote }}
+            {{- if .Values.oidc.audience }}
+            - name: OIDC_AUDIENCE
+              value: {{ .Values.oidc.audience | quote }}
+            {{- end }}
+            {{- if .Values.oidc.jwksUrl }}
+            - name: OIDC_JWKS_URL
+              value: {{ .Values.oidc.jwksUrl | quote }}
+            {{- end }}
+            - name: OIDC_ADMIN_ROLE
+              value: {{ .Values.oidc.adminRole | quote }}
+            {{- if .Values.oidc.requiredRole }}
+            - name: OIDC_REQUIRED_ROLE
+              value: {{ .Values.oidc.requiredRole | quote }}
+            {{- end }}
+            {{- end }}
+            {{- with .Values.backend.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: tmp
+              mountPath: /tmp/vulnscanner
+            {{- if or .Values.masterKey.existingSecret .Values.masterKey.value }}
+            - name: master-key
+              mountPath: /run/secrets/master-key
+              readOnly: true
+            {{- end }}
+            {{- if .Values.clusterSecrets.dockerConfigSecretName }}
+            - name: cluster-docker-config
+              mountPath: /run/secrets/vulnscanner/docker
+              readOnly: true
+            {{- end }}
+            {{- if .Values.clusterSecrets.gitCredentialsSecretName }}
+            - name: cluster-git-credentials
+              mountPath: /run/secrets/vulnscanner/git
+              readOnly: true
+            {{- end }}
+            {{- if .Values.clusterSecrets.gitSshSecretName }}
+            - name: cluster-git-ssh
+              mountPath: /run/secrets/vulnscanner/ssh
+              readOnly: true
+            {{- end }}
+            {{- if .Values.clusterSecrets.helmRepositoriesSecretName }}
+            - name: cluster-helm-repos
+              mountPath: /run/secrets/vulnscanner/helm
+              readOnly: true
+            {{- end }}
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 15
+            timeoutSeconds: 3
+          readinessProbe:
+            httpGet:
+              path: /api/ready
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 3
+          resources:
+            {{- toYaml .Values.backend.resources | nindent 12 }}
+      volumes:
+        - name: data
+          {{- if .Values.persistence.enabled }}
+          persistentVolumeClaim:
+            claimName: {{ include "vulnscanner-web.pvcName" . }}
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
+        # RAM-backed ephemeral scratch dir for materialized auth files and shallow git clones
+        - name: tmp
+          emptyDir:
+            medium: Memory
+        {{- if or .Values.masterKey.existingSecret .Values.masterKey.value }}
+        - name: master-key
+          secret:
+            secretName: {{ include "vulnscanner-web.masterKeySecretName" . }}
+            defaultMode: 0400
+        {{- end }}
+        {{- if .Values.clusterSecrets.dockerConfigSecretName }}
+        - name: cluster-docker-config
+          secret:
+            secretName: {{ .Values.clusterSecrets.dockerConfigSecretName }}
+            defaultMode: 0400
+            items:
+              - key: {{ .Values.clusterSecrets.dockerConfigKey }}
+                path: config.json
+        {{- end }}
+        {{- if .Values.clusterSecrets.gitCredentialsSecretName }}
+        - name: cluster-git-credentials
+          secret:
+            secretName: {{ .Values.clusterSecrets.gitCredentialsSecretName }}
+            defaultMode: 0400
+        {{- end }}
+        {{- if .Values.clusterSecrets.gitSshSecretName }}
+        - name: cluster-git-ssh
+          secret:
+            secretName: {{ .Values.clusterSecrets.gitSshSecretName }}
+            defaultMode: 0400
+        {{- end }}
+        {{- if .Values.clusterSecrets.helmRepositoriesSecretName }}
+        - name: cluster-helm-repos
+          secret:
+            secretName: {{ .Values.clusterSecrets.helmRepositoriesSecretName }}
+            defaultMode: 0400
+        {{- end }}

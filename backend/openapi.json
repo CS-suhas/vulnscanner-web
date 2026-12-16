@@ -27,6 +27,69 @@
         }
       }
     },
+    "/api/ready": {
+      "get": {
+        "tags": [
+          "system"
+        ],
+        "summary": "Get Readiness",
+        "operationId": "getReadiness",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadinessResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/config": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Get Auth Config",
+        "operationId": "getAuthConfig",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthConfigResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/me": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Get Current User",
+        "operationId": "getCurrentUser",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserInfoResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/scans": {
       "get": {
         "tags": [
@@ -681,6 +744,16 @@
             },
             "description": "Bad Request"
           },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
           "422": {
             "description": "Validation Error",
             "content": {
@@ -932,6 +1005,234 @@
           }
         }
       }
+    },
+    "/api/saved-scans": {
+      "get": {
+        "tags": [
+          "saved-scans"
+        ],
+        "summary": "List Saved Scans",
+        "operationId": "listSavedScans",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SavedScanResponse"
+                  },
+                  "type": "array",
+                  "title": "Response Listsavedscans"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "saved-scans"
+        ],
+        "summary": "Upsert Saved Scan",
+        "operationId": "upsertSavedScan",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SavedScanCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedScanResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/saved-scans/{entry_id}": {
+      "delete": {
+        "tags": [
+          "saved-scans"
+        ],
+        "summary": "Delete Saved Scan",
+        "operationId": "deleteSavedScan",
+        "parameters": [
+          {
+            "name": "entry_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Entry Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/credentials": {
+      "get": {
+        "tags": [
+          "credentials"
+        ],
+        "summary": "List Credentials",
+        "operationId": "listCredentials",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CredentialSummaryResponse"
+                  },
+                  "type": "array",
+                  "title": "Response Listcredentials"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "credentials"
+        ],
+        "summary": "Create Credential",
+        "operationId": "createCredential",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CredentialCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CredentialSummaryResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/credentials/{cred_id}": {
+      "delete": {
+        "tags": [
+          "credentials"
+        ],
+        "summary": "Delete Credential",
+        "operationId": "deleteCredential",
+        "parameters": [
+          {
+            "name": "cred_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Cred Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -966,6 +1267,37 @@
           "detail"
         ],
         "title": "ApiErrorResponse"
+      },
+      "AuthConfigResponse": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled",
+            "default": false
+          },
+          "issuer_url": {
+            "type": "string",
+            "title": "Issuer Url",
+            "default": ""
+          },
+          "client_id": {
+            "type": "string",
+            "title": "Client Id",
+            "default": ""
+          },
+          "disable_local_fs": {
+            "type": "boolean",
+            "title": "Disable Local Fs",
+            "default": false
+          },
+          "admin_role": {
+            "type": "string",
+            "title": "Admin Role",
+            "default": "vulnscanner-admin"
+          }
+        },
+        "type": "object",
+        "title": "AuthConfigResponse"
       },
       "BrowseResponse": {
         "properties": {
@@ -1082,6 +1414,130 @@
           "ecosystem"
         ],
         "title": "ComponentSchema"
+      },
+      "CredentialCreateRequest": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name",
+            "description": "Display name for the credential"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "git_https",
+              "git_ssh",
+              "docker_registry",
+              "helm_repo"
+            ],
+            "title": "Kind",
+            "description": "Credential type: git_https, git_ssh, docker_registry, helm_repo"
+          },
+          "host": {
+            "type": "string",
+            "maxLength": 512,
+            "minLength": 1,
+            "title": "Host",
+            "description": "Hostname, registry, or Helm repo URL"
+          },
+          "username": {
+            "type": "string",
+            "maxLength": 256,
+            "title": "Username",
+            "description": "Username (optional for SSH keys or PATs)",
+            "default": ""
+          },
+          "secret": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Secret",
+            "description": "PAT, password, or PEM SSH private key (stored encrypted)"
+          },
+          "extra": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Extra",
+            "description": "Optional non-secret metadata (e.g. repo_name, insecure)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "kind",
+          "host",
+          "secret"
+        ],
+        "title": "CredentialCreateRequest"
+      },
+      "CredentialSummaryResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "git_https",
+              "git_ssh",
+              "docker_registry",
+              "helm_repo"
+            ],
+            "title": "Kind"
+          },
+          "host": {
+            "type": "string",
+            "title": "Host"
+          },
+          "username": {
+            "type": "string",
+            "title": "Username",
+            "default": ""
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "db",
+              "cluster"
+            ],
+            "title": "Source",
+            "default": "db"
+          },
+          "extra": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Extra"
+          },
+          "created_by": {
+            "type": "string",
+            "title": "Created By",
+            "default": "anonymous"
+          },
+          "created_at": {
+            "type": "string",
+            "title": "Created At",
+            "default": ""
+          },
+          "updated_at": {
+            "type": "string",
+            "title": "Updated At",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "host"
+        ],
+        "title": "CredentialSummaryResponse"
       },
       "DeploymentsRequest": {
         "properties": {
@@ -1661,6 +2117,16 @@
               }
             ],
             "title": "Workspace Root"
+          },
+          "disable_local_fs": {
+            "type": "boolean",
+            "title": "Disable Local Fs",
+            "default": false
+          },
+          "oidc_enabled": {
+            "type": "boolean",
+            "title": "Oidc Enabled",
+            "default": false
           }
         },
         "type": "object",
@@ -2010,6 +2476,125 @@
           "message"
         ],
         "title": "ProgressEventSchema"
+      },
+      "ReadinessResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ready",
+              "not_ready"
+            ],
+            "title": "Status"
+          },
+          "database": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "error"
+            ],
+            "title": "Database"
+          },
+          "encryption_configured": {
+            "type": "boolean",
+            "title": "Encryption Configured",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "database"
+        ],
+        "title": "ReadinessResponse"
+      },
+      "SavedScanCreateRequest": {
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id",
+            "description": "Optional existing ID to update"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "request": {
+            "$ref": "#/components/schemas/ScanCreateRequest"
+          },
+          "shared": {
+            "type": "boolean",
+            "title": "Shared",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "request"
+        ],
+        "title": "SavedScanCreateRequest"
+      },
+      "SavedScanResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "repository",
+              "image",
+              "stack"
+            ],
+            "title": "Kind"
+          },
+          "request": {
+            "$ref": "#/components/schemas/ScanCreateRequest"
+          },
+          "created_by": {
+            "type": "string",
+            "title": "Created By",
+            "default": "anonymous"
+          },
+          "shared": {
+            "type": "boolean",
+            "title": "Shared",
+            "default": true
+          },
+          "created_at": {
+            "type": "string",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "request",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "SavedScanResponse"
       },
       "ScanCreateRequest": {
         "properties": {
@@ -2685,6 +3270,47 @@
           "error"
         ],
         "title": "UncheckedSchema"
+      },
+      "UserInfoResponse": {
+        "properties": {
+          "sub": {
+            "type": "string",
+            "title": "Sub"
+          },
+          "username": {
+            "type": "string",
+            "title": "Username"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "roles": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Roles"
+          },
+          "is_admin": {
+            "type": "boolean",
+            "title": "Is Admin",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "sub",
+          "username"
+        ],
+        "title": "UserInfoResponse"
       },
       "ValidationError": {
         "properties": {

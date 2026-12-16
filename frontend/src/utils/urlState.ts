@@ -51,6 +51,43 @@ export function readSearchParams(): URLSearchParams {
   return new URLSearchParams(window.location.search);
 }
 
+export function readGuideParam(): { open: boolean; topicId: string | null } {
+  const raw = new URLSearchParams(window.location.search).get('guide');
+  if (raw === null) {
+    return { open: false, topicId: null };
+  }
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed === '1' || trimmed === 'true') {
+    return { open: true, topicId: null };
+  }
+  return { open: true, topicId: trimmed };
+}
+
+export function setGuideParam(
+  topicId: string | null,
+  options?: { replace?: boolean },
+): void {
+  const params = new URLSearchParams(window.location.search);
+  const prev = params.get('guide');
+  const nextVal = topicId === null ? null : topicId.trim() || '1';
+
+  if (nextVal === null) {
+    if (prev === null) return;
+    params.delete('guide');
+  } else {
+    if (prev === nextVal) return;
+    params.set('guide', nextVal);
+  }
+
+  const qs = params.toString();
+  const nextUrl = qs ? `${window.location.pathname}?${qs}` : window.location.pathname;
+  if (options?.replace) {
+    window.history.replaceState(null, '', nextUrl);
+  } else {
+    window.history.pushState(null, '', nextUrl);
+  }
+}
+
 export function updateSearchParams(updates: Record<string, string | null | undefined>): void {
   const params = new URLSearchParams(window.location.search);
   let changed = false;

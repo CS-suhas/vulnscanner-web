@@ -44,18 +44,18 @@ export function SaveScanModal({ open, request, initialName, onSave, onClose }: S
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-[1px]">
-      <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white shadow-xl">
-        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/40 p-4 backdrop-blur-[1px]">
+      <div className="w-full max-w-md rounded-lg border border-zinc-200 bg-white shadow-xl">
+        <div className="flex items-center justify-between border-b border-zinc-200 px-5 py-3.5">
           <div className="flex items-center gap-2">
-            <Bookmark className="h-4 w-4 text-indigo-600" />
-            <h2 className="text-sm font-semibold text-slate-900">Save Scan Preset</h2>
+            <Bookmark className="h-4 w-4 text-zinc-600" />
+            <h2 className="text-sm font-semibold text-zinc-900">Save Scan Preset</h2>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+            className="rounded-md p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700"
           >
             <X className="h-4 w-4" />
           </button>
@@ -63,7 +63,7 @@ export function SaveScanModal({ open, request, initialName, onSave, onClose }: S
 
         <form onSubmit={handleSubmit} className="space-y-4 p-5">
           <div>
-            <label htmlFor="saved-scan-name" className="block text-xs font-semibold text-slate-700">
+            <label htmlFor="saved-scan-name" className="block text-xs font-semibold text-zinc-700">
               Preset Name
             </label>
             <input
@@ -73,29 +73,29 @@ export function SaveScanModal({ open, request, initialName, onSave, onClose }: S
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="e.g. audit-reporting-admin (prod)"
-              className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100"
+              className="mt-1.5 w-full rounded-md border border-zinc-300 px-3 py-2 text-sm text-zinc-900 focus:border-zinc-900 focus:outline-none focus:ring-1 focus:ring-zinc-900"
             />
-            <p className="mt-1 text-[11px] text-slate-500">
-              Using an existing preset name updates it in place. Saved locally in your browser so you can re-run anytime.
+            <p className="mt-1 text-[11px] text-zinc-500">
+              Using an existing preset name updates it in place. Saved locally in your browser.
             </p>
           </div>
 
-          <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs text-slate-600">
+          <div className="rounded-md border border-zinc-200 bg-[#F7F7F5] px-3 py-2.5 text-xs text-zinc-600">
             <div className="flex items-center gap-2">
-              <span className="rounded bg-indigo-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-indigo-700">
+              <span className="rounded border border-zinc-200 bg-white px-1.5 py-0.5 font-mono text-[10px] font-medium uppercase text-zinc-700">
                 {kind}
               </span>
               {request.stage ? (
-                <span className="rounded bg-slate-200 px-1.5 py-0.5 font-mono text-[10px] font-medium text-slate-700">
+                <span className="rounded bg-zinc-200 px-1.5 py-0.5 font-mono text-[10px] font-medium text-zinc-700">
                   stage: {request.stage}
                 </span>
               ) : null}
             </div>
-            <div className="mt-1.5 truncate font-mono text-[11px] text-slate-800" title={target}>
+            <div className="mt-1.5 truncate font-mono text-[11px] text-zinc-800" title={target}>
               {target}
             </div>
             {valuesCount > 0 || setsCount > 0 ? (
-              <div className="mt-1 text-[11px] text-slate-500">
+              <div className="mt-1 text-[11px] text-zinc-500">
                 {valuesCount > 0 ? `${valuesCount} values source${valuesCount === 1 ? '' : 's'}` : ''}
                 {valuesCount > 0 && setsCount > 0 ? ' · ' : ''}
                 {setsCount > 0 ? `${setsCount} override${setsCount === 1 ? '' : 's'}` : ''}
@@ -107,13 +107,13 @@ export function SaveScanModal({ open, request, initialName, onSave, onClose }: S
             <button
               type="button"
               onClick={onClose}
-              className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              className="rounded-md border border-zinc-300 bg-white px-3.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-indigo-700"
+              className="inline-flex items-center gap-1.5 rounded-md bg-zinc-900 px-4 py-1.5 text-xs font-medium text-white hover:bg-zinc-800"
             >
               <Bookmark className="h-3.5 w-3.5" />
               Save Scan

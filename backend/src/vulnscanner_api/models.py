@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -14,6 +14,8 @@ FixPlanStatus = Literal["running", "done", "failed", "cancelled"]
 FixPlanDownloadFormat = Literal["markdown", "json", "renovate"]
 ReportFormat = Literal["json", "markdown", "sarif", "cyclonedx"]
 EventKind = Literal["phase", "step", "warning"]
+CredentialKindLiteral = Literal["git_https", "git_ssh", "docker_registry", "helm_repo"]
+CredentialSourceLiteral = Literal["db", "cluster"]
 
 
 class HealthResponse(BaseModel):
@@ -21,6 +23,57 @@ class HealthResponse(BaseModel):
     version: str
     vulnscanner_version: str
     workspace_root: str | None = None
+    disable_local_fs: bool = False
+    oidc_enabled: bool = False
+
+
+class ReadinessResponse(BaseModel):
+    status: Literal["ready", "not_ready"]
+    database: Literal["ok", "error"]
+    encryption_configured: bool = False
+
+
+class AuthConfigResponse(BaseModel):
+    enabled: bool = False
+    issuer_url: str = ""
+    client_id: str = ""
+    disable_local_fs: bool = False
+    admin_role: str = "vulnscanner-admin"
+
+
+class UserInfoResponse(BaseModel):
+    sub: str
+    username: str
+    email: str | None = None
+    roles: list[str] = Field(default_factory=list)
+    is_admin: bool = False
+
+
+class CredentialCreateRequest(BaseModel):
+    name: str = Field(..., min_length=1, max_length=120, description="Display name for the credential")
+    kind: CredentialKindLiteral = Field(
+        ..., description="Credential type: git_https, git_ssh, docker_registry, helm_repo"
+    )
+    host: str = Field(..., min_length=1, max_length=512, description="Hostname, registry, or Helm repo URL")
+    username: str = Field(default="", max_length=256, description="Username (optional for SSH keys or PATs)")
+    secret: str = Field(..., min_length=1, description="PAT, password, or PEM SSH private key (stored encrypted)")
+    extra: dict[str, Any] = Field(
+        default_factory=dict,
+        description="Optional non-secret metadata (e.g. repo_name, insecure)",
+    )
+
+
+class CredentialSummaryResponse(BaseModel):
+    id: str
+    name: str
+    kind: CredentialKindLiteral
+    host: str
+    username: str = ""
+    source: CredentialSourceLiteral = "db"
+    extra: dict[str, Any] = Field(default_factory=dict)
+    created_by: str = "anonymous"
+    created_at: str = ""
+    updated_at: str = ""
 
 
 class KeyValuePair(BaseModel):
@@ -464,3 +517,21 @@ class BrowseResponse(BaseModel):
     current_path: str
     parent_path: str | None = None
     entries: list[FsEntrySchema] = Field(default_factory=list)
+
+
+class SavedScanCreateRequest(BaseModel):
+    id: str | None = Field(default=None, description="Optional existing ID to update")
+    name: str = Field(..., min_length=1, max_length=120)
+    request: ScanCreateRequest
+    shared: bool = True
+
+
+class SavedScanResponse(BaseModel):
+    id: str
+    name: str
+    kind: ScanKind
+    request: ScanCreateRequest
+    created_by: str = "anonymous"
+    shared: bool = True
+    created_at: str
+    updated_at: str

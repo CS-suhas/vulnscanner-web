@@ -81,67 +81,67 @@ export function FileBrowserModal({
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
-      <div className="flex max-h-[80vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl">
-        <div className="flex items-start justify-between border-b border-slate-200 px-5 py-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/40 p-4 backdrop-blur-[1px]">
+      <div className="flex max-h-[80vh] w-full max-w-2xl flex-col overflow-hidden rounded-lg border border-zinc-200 bg-white shadow-xl">
+        <div className="flex items-start justify-between border-b border-zinc-200 px-5 py-3.5">
           <div>
-            <h2 className="text-base font-bold text-slate-900">{meta.title}</h2>
-            <p className="mt-0.5 text-xs text-slate-500">{meta.subtitle}</p>
+            <h2 className="text-sm font-semibold text-zinc-900">{meta.title}</h2>
+            <p className="mt-0.5 text-xs text-zinc-500">{meta.subtitle}</p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+            className="rounded-md p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="flex items-center gap-2 border-b border-slate-200 bg-slate-50 px-5 py-2.5">
+        <div className="flex items-center gap-2 border-b border-zinc-200 bg-[#F7F7F5] px-5 py-2.5">
           <button
             type="button"
             disabled={!data?.parent_path}
             onClick={() => data?.parent_path && setCurrentPath(data.parent_path)}
-            className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+            className="inline-flex items-center gap-1 rounded-md border border-zinc-300 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 disabled:opacity-40"
           >
             <ArrowUp className="h-3.5 w-3.5" />
             Up
           </button>
-          <div className="min-w-0 flex-1 truncate rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-mono text-xs text-slate-700">
-            {data?.current_path || currentPath || 'Loading...'}
+          <div className="min-w-0 flex-1 truncate rounded-md border border-zinc-200 bg-white px-3 py-1.5 font-mono text-xs text-zinc-700">
+            {data?.current_path || currentPath || 'Loading…'}
           </div>
           <div className="relative w-44">
-            <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+            <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-zinc-400" />
             <input
               type="text"
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
               placeholder="Filter..."
-              className="w-full rounded-lg border border-slate-300 bg-white py-1.5 pr-2.5 pl-8 text-xs text-slate-800 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none"
+              className="w-full rounded-md border border-zinc-300 bg-white py-1.5 pr-2.5 pl-8 text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-900 focus:outline-none"
             />
           </div>
         </div>
 
         <div className="flex-1 overflow-y-auto p-2">
           {browseQuery.isLoading ? (
-            <div className="flex items-center justify-center gap-2 py-12 text-xs text-slate-500">
-              <Loader2 className="h-4 w-4 animate-spin text-indigo-600" />
-              Reading directory...
+            <div className="flex items-center justify-center gap-2 py-12 text-xs text-zinc-500">
+              <Loader2 className="h-4 w-4 animate-spin text-teal-700" />
+              Reading directory…
             </div>
           ) : browseQuery.isError ? (
-            <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-xs text-red-800">
+            <div className="rounded-md border border-zinc-200 border-l-4 border-l-red-600 bg-white p-4 text-xs text-red-700">
               {browseQuery.error instanceof Error ? browseQuery.error.message : 'Unable to read directory.'}
             </div>
           ) : entries.length === 0 ? (
-            <div className="py-12 text-center text-xs text-slate-400">
+            <div className="py-12 text-center text-xs text-zinc-400">
               No matching {mode === 'directory' ? 'subfolders' : 'entries'} in this folder.
             </div>
           ) : (
-            <div className="divide-y divide-slate-100">
+            <div className="divide-y divide-zinc-100">
               {entries.map((entry) => (
                 <div
                   key={entry.path}
-                  className="flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm hover:bg-slate-50"
+                  className="flex items-center justify-between gap-2 rounded-md px-3 py-2 text-sm hover:bg-zinc-50"
                 >
                   <button
                     type="button"
@@ -158,25 +158,25 @@ export function FileBrowserModal({
                   >
                     {entry.is_dir ? (
                       entry.is_chart ? (
-                        <Layers className="h-4 w-4 shrink-0 text-indigo-600" />
+                        <Layers className="h-4 w-4 shrink-0 text-teal-700" />
                       ) : (
                         <Folder className="h-4 w-4 shrink-0 text-amber-500" />
                       )
                     ) : entry.is_config ? (
-                      <Settings2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                      <Settings2 className="h-4 w-4 shrink-0 text-emerald-700" />
                     ) : entry.is_values ? (
                       <FileCode2 className="h-4 w-4 shrink-0 text-sky-600" />
                     ) : (
-                      <FileText className="h-4 w-4 shrink-0 text-slate-400" />
+                      <FileText className="h-4 w-4 shrink-0 text-zinc-400" />
                     )}
-                    <span className="truncate font-mono text-xs text-slate-800">{entry.name}</span>
+                    <span className="truncate font-mono text-xs text-zinc-800">{entry.name}</span>
                     {entry.is_chart ? (
-                      <span className="shrink-0 rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-semibold text-indigo-700">
+                      <span className="shrink-0 rounded border border-teal-200 bg-teal-50 px-1.5 py-0.5 text-[10px] font-medium text-teal-800">
                         Helm Chart
                       </span>
                     ) : null}
                     {entry.is_config ? (
-                      <span className="shrink-0 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
+                      <span className="shrink-0 rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-medium text-emerald-800">
                         Config
                       </span>
                     ) : null}
@@ -189,7 +189,7 @@ export function FileBrowserModal({
                         onSelect(entry.path);
                         onClose();
                       }}
-                      className="shrink-0 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700"
+                      className="shrink-0 rounded border border-zinc-200 bg-white px-2.5 py-1 text-[11px] font-medium text-zinc-700 hover:border-zinc-400 hover:text-zinc-900"
                     >
                       Select
                     </button>
@@ -200,15 +200,15 @@ export function FileBrowserModal({
           )}
         </div>
 
-        <div className="flex items-center justify-between border-t border-slate-200 bg-slate-50 px-5 py-3">
-          <span className="text-[11px] text-slate-500">
+        <div className="flex items-center justify-between border-t border-zinc-200 bg-[#F7F7F5] px-5 py-3">
+          <span className="text-[11px] text-zinc-500">
             {mode === 'directory' ? 'Click a folder to open it, or Select to use it.' : 'Click a YAML file to select it.'}
           </span>
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={onClose}
-              className="rounded-lg border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              className="rounded-md border border-zinc-300 bg-white px-3.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50"
             >
               Cancel
             </button>
@@ -219,7 +219,7 @@ export function FileBrowserModal({
                   onSelect(data.current_path);
                   onClose();
                 }}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700"
+                className="inline-flex items-center gap-1.5 rounded-md bg-zinc-900 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-zinc-800"
               >
                 <Check className="h-3.5 w-3.5" />
                 Use This Folder

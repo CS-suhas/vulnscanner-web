@@ -151,7 +151,12 @@ class ScanRequest:
         return fail_on, self.fail_on_unchecked or config.fail_on_unchecked
 
 
-def parse_scan_request(payload: ScanCreateRequest) -> ScanRequest:
+def parse_scan_request(
+    payload: ScanCreateRequest,
+    *,
+    disable_local_fs: bool = False,
+    workspace_root: Path | None = None,
+) -> ScanRequest:
     """Normalizes and validates a ScanCreateRequest before starting a scan or inspection."""
     inline = tuple(
         InlineValues(
@@ -194,20 +199,40 @@ def parse_scan_request(payload: ScanCreateRequest) -> ScanRequest:
         fail_on=payload.fail_on,
         fail_on_unchecked=payload.fail_on_unchecked,
     )
-    validate_scan_request(req)
+    validate_scan_request(req, disable_local_fs=disable_local_fs, workspace_root=workspace_root)
     return req
 
 
-def validate_scan_request(req: ScanRequest) -> None:
+def _ensure_within_workspace(path_str: str, workspace_root: Path, field_name: str) -> None:
+    resolved = Path(path_str).expanduser().resolve()
+    try:
+        resolved.relative_to(workspace_root)
+    except ValueError as exc:
+        raise ValidationError(field_name, f"Path must be inside WORKSPACE_ROOT ({workspace_root}).") from exc
+
+
+def validate_scan_request(
+    req: ScanRequest,
+    *,
+    disable_local_fs: bool = False,
+    workspace_root: Path | None = None,
+) -> None:
     """Checks paths, Git URLs, and required fields up front so typos never produce clean-looking empty results."""
     if req.kind == "image" and not req.ref:
         raise ValidationError("ref", "Enter an image reference, e.g. nginx:1.27 or registry.example.com/app@sha256:...")
     if req.kind == "repository" and not (req.path or req.git_url):
-        raise ValidationError("path", "Enter a local repository folder path or a Git repository URL")
+        raise ValidationError(
+            "git_url" if disable_local_fs else "path",
+            "Enter a Git repository URL"
+            if disable_local_fs
+            else "Enter a local repository folder path or a Git repository URL",
+        )
     if req.kind == "stack" and not (req.path or req.chart or req.git_url):
         raise ValidationError(
-            "path",
-            "Enter a local Helm chart folder, a Git repository URL, or a remote chart (oci://...)",
+            "git_url" if disable_local_fs else "path",
+            "Enter a Git repository URL or a remote chart (oci://...)"
+            if disable_local_fs
+            else "Enter a local Helm chart folder, a Git repository URL, or a remote chart (oci://...)",
         )
     if req.git_url and not is_valid_git_url(req.git_url):
         raise ValidationError(
@@ -221,15 +246,36 @@ def validate_scan_request(req: ScanRequest) -> None:
             sub = Path(req.path.replace("\\", "/"))
             if sub.is_absolute() or ".." in sub.parts:
                 raise ValidationError("path", "Subfolder inside a Git repository must be a relative path without '..'")
-        elif not Path(req.path).is_dir():
-            raise ValidationError("path", f"Folder not found: {req.path}")
-    if req.config_file and not Path(req.config_file).is_file():
-        raise ValidationError("config_file", f"Config file not found: {req.config_file}")
+        elif disable_local_fs:
+            raise ValidationError(
+                "path",
+                "Local filesystem scanning is disabled on this server. Provide a Git repository URL or remote chart.",
+            )
+        else:
+            if workspace_root is not None:
+                _ensure_within_workspace(req.path, workspace_root, "path")
+            if not Path(req.path).is_dir():
+                raise ValidationError("path", f"Folder not found: {req.path}")
+    if req.config_file:
+        if disable_local_fs:
+            raise ValidationError("config_file", "Local config_file paths are disabled on this server.")
+        if workspace_root is not None:
+            _ensure_within_workspace(req.config_file, workspace_root, "config_file")
+        if not Path(req.config_file).is_file():
+            raise ValidationError("config_file", f"Config file not found: {req.config_file}")
     for v in req.values:
         file_path, _ = values_file(v)
         p = Path(file_path)
-        if (not req.git_url or p.is_absolute()) and not p.is_file():
-            raise ValidationError("values", f"Values file not found: {file_path}")
+        if not req.git_url or p.is_absolute():
+            if disable_local_fs:
+                raise ValidationError(
+                    "values",
+                    "Local values file paths are disabled on this server. Use Git values or imported inline values.",
+                )
+            if workspace_root is not None:
+                _ensure_within_workspace(file_path, workspace_root, "values")
+            if not p.is_file():
+                raise ValidationError("values", f"Values file not found: {file_path}")
     if len(req.inline_values) > MAX_INLINE_VALUES_FILES:
         raise ValidationError("inline_values", f"Too many imported values files (max {MAX_INLINE_VALUES_FILES})")
     for iv in req.inline_values:

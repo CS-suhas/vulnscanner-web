@@ -19,11 +19,24 @@ export class ApiError extends Error {
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? '';
 
+type TokenProvider = () => string | null;
+let tokenProvider: TokenProvider = () => null;
+
+export function setAuthTokenProvider(provider: TokenProvider): void {
+  tokenProvider = provider;
+}
+
+export function getAuthToken(): string | null {
+  return tokenProvider();
+}
+
 export const apiFetch = async <T>(url: string, options?: RequestInit): Promise<T> => {
+  const token = tokenProvider();
   const response = await fetch(`${API_BASE}${url}`, {
     ...options,
     headers: {
       ...(options?.body ? { 'Content-Type': 'application/json' } : {}),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...options?.headers,
     },
   });
@@ -75,5 +88,32 @@ export function planDownloadUrl(scanId: string, format: string): string {
 }
 
 export function scanEventsUrl(scanId: string): string {
-  return `${API_BASE}/api/scans/${encodeURIComponent(scanId)}/events`;
+  const base = `${API_BASE}/api/scans/${encodeURIComponent(scanId)}/events`;
+  const token = tokenProvider();
+  return token ? `${base}?access_token=${encodeURIComponent(token)}` : base;
+}
+
+export async function downloadAuthenticatedFile(url: string, fallbackFilename: string): Promise<void> {
+  const token = tokenProvider();
+  const response = await fetch(url, {
+    headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+  });
+  if (!response.ok) {
+    throw new ApiError(response.status, `Download failed (${response.status})`);
+  }
+  const disposition = response.headers.get('content-disposition') ?? '';
+  const match = /filename="?([^";]+)"?/i.exec(disposition);
+  const filename = match?.[1] ?? fallbackFilename;
+  const blob = await response.blob();
+  const objectUrl = URL.createObjectURL(blob);
+  try {
+    const link = document.createElement('a');
+    link.href = objectUrl;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
 }

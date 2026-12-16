@@ -190,6 +190,7 @@ export function formValuesToRequest(v: ScanFormValues): ScanCreateRequest {
 interface ScanFormProps {
   initialRequest?: ScanCreateRequest | null;
   workspaceRoot?: string | null;
+  disableLocalFs?: boolean;
   isSubmitting: boolean;
   isInspecting: boolean;
   serverError: ApiError | null;
@@ -232,6 +233,7 @@ const KIND_CARDS: {
 export function ScanForm({
   initialRequest,
   workspaceRoot,
+  disableLocalFs = false,
   isSubmitting,
   isInspecting,
   serverError,
@@ -285,6 +287,12 @@ export function ScanForm({
       reset(requestToFormValues(initialRequest));
     }
   }, [initialRequest, reset]);
+
+  useEffect(() => {
+    if (!disableLocalFs) return;
+    if (getValues('repoSource') === 'local') setValue('repoSource', 'git');
+    if (getValues('stackSource') === 'local') setValue('stackSource', 'git');
+  }, [disableLocalFs, getValues, setValue]);
 
   useEffect(() => {
     if (!serverError) return;
@@ -396,23 +404,20 @@ export function ScanForm({
   return (
     <form onSubmit={submitScan} className="space-y-6">
       {serverError && serverError.fieldErrors.length === 0 ? (
-        <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-900">
-          <div className="font-semibold">{serverError.message}</div>
-          {serverError.hint ? <p className="mt-1 text-xs text-red-700">{serverError.hint}</p> : null}
+        <div className="rounded-md border border-zinc-200 border-l-4 border-l-red-600 bg-white p-4 text-sm text-zinc-900">
+          <div className="font-semibold text-red-800">{serverError.message}</div>
+          {serverError.hint ? <p className="mt-1 text-xs text-zinc-600">{serverError.hint}</p> : null}
         </div>
       ) : null}
 
-      {/* Step 1: Choose Scan Type */}
-      <section className="space-y-3">
-        <div className="flex items-center gap-2">
-          <span className="flex h-6 w-6 items-center justify-center rounded-full bg-indigo-600 text-xs font-bold text-white">
-            1
-          </span>
-          <h2 className="text-sm font-semibold text-slate-900">What do you want to scan?</h2>
+      {/* Target Kind Selector */}
+      <section className="space-y-2.5">
+        <div className="flex items-center gap-1.5">
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-500">Target Type</h2>
           <HelpTrigger topicId="scan-kinds" onOpenHelp={onOpenHelp} />
         </div>
 
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+        <div className="grid grid-cols-1 gap-2.5 md:grid-cols-3">
           {KIND_CARDS.map((card) => {
             const Icon = card.icon;
             const selected = kind === card.id;
@@ -424,80 +429,70 @@ export function ScanForm({
                   setValue('kind', card.id);
                   clearErrors();
                 }}
-                className={`flex flex-col items-start rounded-xl border p-4 text-left transition ${
+                className={`flex flex-col items-start rounded-md border p-3.5 text-left transition ${
                   selected
-                    ? 'border-indigo-500 bg-indigo-50/60 ring-2 ring-indigo-500/20'
-                    : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/50'
+                    ? 'border-zinc-900 bg-white shadow-[0_1px_2px_rgba(0,0,0,0.05)] ring-1 ring-zinc-900'
+                    : 'border-zinc-200 bg-white/70 hover:border-zinc-300 hover:bg-white'
                 }`}
               >
-                <div
-                  className={`flex h-9 w-9 items-center justify-center rounded-lg ${
-                    selected ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600'
-                  }`}
-                >
-                  <Icon className="h-5 w-5" />
+                <div className="flex items-center gap-2">
+                  <Icon className={`h-4 w-4 ${selected ? 'text-teal-700' : 'text-zinc-500'}`} />
+                  <span className="text-sm font-semibold text-zinc-900">{card.title}</span>
                 </div>
-                <div className="mt-3 text-sm font-semibold text-slate-900">{card.title}</div>
-                <p className="mt-1 text-xs leading-relaxed text-slate-500">{card.subtitle}</p>
-                <code className="mt-2.5 rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] text-slate-600">
-                  {card.example}
-                </code>
+                <p className="mt-1.5 text-xs leading-relaxed text-zinc-500">{card.subtitle}</p>
               </button>
             );
           })}
         </div>
       </section>
 
-      {/* Step 2: Target Details */}
-      <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
-        <div className="flex items-center gap-2">
-          <span className="flex h-6 w-6 items-center justify-center rounded-full bg-indigo-600 text-xs font-bold text-white">
-            2
-          </span>
-          <h2 className="text-sm font-semibold text-slate-900">
-            {kind === 'repository'
-              ? 'Repository details'
-              : kind === 'image'
-                ? 'Container image reference'
-                : 'Helm stack details'}
-          </h2>
-        </div>
+      {/* Target Details */}
+      <section className="space-y-4 rounded-md border border-zinc-200 bg-white p-5">
+        <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
+          {kind === 'repository'
+            ? 'Repository Details'
+            : kind === 'image'
+              ? 'Container Image'
+              : 'Helm Stack'}
+        </h2>
 
         {/* REPOSITORY FIELDS */}
         {kind === 'repository' ? (
           <div className="space-y-4">
-            <div className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5 text-xs font-medium">
+            <div className="inline-flex rounded-md border border-zinc-200 bg-[#F2F2EE] p-0.5 text-xs font-medium">
               <button
                 type="button"
                 onClick={() => {
                   setValue('repoSource', 'git');
                   clearErrors();
                 }}
-                className={`rounded-md px-3 py-1.5 transition ${
-                  repoSource === 'git' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                className={`rounded px-3 py-1 transition ${
+                  repoSource === 'git' ? 'bg-white text-zinc-900 shadow-xs' : 'text-zinc-600 hover:text-zinc-900'
                 }`}
               >
                 Git Repository
               </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setValue('repoSource', 'local');
-                  clearErrors();
-                }}
-                className={`rounded-md px-3 py-1.5 transition ${
-                  repoSource === 'local' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                Local Folder
-              </button>
+              {!disableLocalFs ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setValue('repoSource', 'local');
+                    clearErrors();
+                  }}
+                  className={`rounded px-3 py-1 transition ${
+                    repoSource === 'local' ? 'bg-white text-zinc-900 shadow-xs' : 'text-zinc-600 hover:text-zinc-900'
+                  }`}
+                >
+                  Local Folder
+                </button>
+              ) : null}
             </div>
 
             {repoSource === 'git' ? (
               <div className="space-y-3">
                 <div>
                   <div className="flex items-center gap-1.5">
-                    <label htmlFor="repo-git-url" className="text-sm font-medium text-slate-700">
+                    <label htmlFor="repo-git-url" className="text-xs font-medium text-zinc-700">
                       Git repository URL
                     </label>
                     <HelpTrigger topicId="git-repos" onOpenHelp={onOpenHelp} />
@@ -512,45 +507,45 @@ export function ScanForm({
                           ? true
                           : 'Enter a Git repository URL',
                     })}
-                    className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                    className="mt-1.5 w-full rounded-md border border-zinc-300 bg-white px-3 py-2 font-mono text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-900 focus:outline-none focus:ring-1 focus:ring-zinc-900"
                   />
-                  <p className="mt-1 text-xs text-slate-500">
+                  <p className="mt-1 text-xs text-zinc-500">
                     Shallow-cloned into a temporary folder and cleaned up automatically after the scan.
                   </p>
                   {errors.gitUrl ? (
-                    <p className="mt-1 text-xs font-medium text-red-600">{errors.gitUrl.message}</p>
+                    <p className="mt-1 text-xs font-medium text-red-700">{errors.gitUrl.message}</p>
                   ) : null}
                 </div>
 
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
-                    <label htmlFor="repo-git-ref" className="text-sm font-medium text-slate-700">
-                      Branch or tag <span className="font-normal text-slate-400">(optional)</span>
+                    <label htmlFor="repo-git-ref" className="text-xs font-medium text-zinc-700">
+                      Branch or tag <span className="font-normal text-zinc-400">(optional)</span>
                     </label>
                     <input
                       id="repo-git-ref"
                       type="text"
                       placeholder="main"
                       {...register('gitRef')}
-                      className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                      className="mt-1.5 w-full rounded-md border border-zinc-300 bg-white px-3 py-2 font-mono text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-900 focus:outline-none focus:ring-1 focus:ring-zinc-900"
                     />
                     {errors.gitRef ? (
-                      <p className="mt-1 text-xs font-medium text-red-600">{errors.gitRef.message}</p>
+                      <p className="mt-1 text-xs font-medium text-red-700">{errors.gitRef.message}</p>
                     ) : null}
                   </div>
                   <div>
-                    <label htmlFor="repo-git-subpath" className="text-sm font-medium text-slate-700">
-                      Subfolder <span className="font-normal text-slate-400">(optional)</span>
+                    <label htmlFor="repo-git-subpath" className="text-xs font-medium text-zinc-700">
+                      Subfolder <span className="font-normal text-zinc-400">(optional)</span>
                     </label>
                     <input
                       id="repo-git-subpath"
                       type="text"
                       placeholder="e.g. services/api"
                       {...register('path')}
-                      className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                      className="mt-1.5 w-full rounded-md border border-zinc-300 bg-white px-3 py-2 font-mono text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-900 focus:outline-none focus:ring-1 focus:ring-zinc-900"
                     />
                     {errors.path ? (
-                      <p className="mt-1 text-xs font-medium text-red-600">{errors.path.message}</p>
+                      <p className="mt-1 text-xs font-medium text-red-700">{errors.path.message}</p>
                     ) : null}
                   </div>
                 </div>
@@ -558,7 +553,7 @@ export function ScanForm({
             ) : (
               <div>
                 <div className="flex items-center gap-1.5">
-                  <label htmlFor="repo-path" className="text-sm font-medium text-slate-700">
+                  <label htmlFor="repo-path" className="text-xs font-medium text-zinc-700">
                     Repository folder path
                   </label>
                   <HelpTrigger topicId="paths-workspace" onOpenHelp={onOpenHelp} />
@@ -574,37 +569,37 @@ export function ScanForm({
                           ? true
                           : 'Enter a repository folder path',
                     })}
-                    className="flex-1 rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                    className="flex-1 rounded-md border border-zinc-300 bg-white px-3 py-2 font-mono text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-900 focus:outline-none focus:ring-1 focus:ring-zinc-900"
                   />
                   <button
                     type="button"
                     onClick={() => openBrowser('directory', getValues('path'), (p) => setValue('path', p, { shouldValidate: true }))}
-                    className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-zinc-300 bg-white px-3 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-50"
                   >
-                    <FolderOpen className="h-4 w-4 text-slate-500" />
+                    <FolderOpen className="h-3.5 w-3.5 text-zinc-500" />
                     Browse…
                   </button>
                 </div>
-                <p className="mt-1 text-xs text-slate-500">
+                <p className="mt-1 text-xs text-zinc-500">
                   {workspaceRoot
                     ? `Host projects are mounted at ${workspaceRoot} inside Docker.`
                     : 'Path to the local repository folder on the backend host.'}
                 </p>
-                {errors.path ? <p className="mt-1 text-xs font-medium text-red-600">{errors.path.message}</p> : null}
+                {errors.path ? <p className="mt-1 text-xs font-medium text-red-700">{errors.path.message}</p> : null}
               </div>
             )}
 
-            <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-slate-200 bg-slate-50/70 p-3">
+            <label className="flex cursor-pointer items-start gap-2.5 rounded-md border border-zinc-200 bg-[#F7F7F5] p-3">
               <input
                 type="checkbox"
                 {...register('scanDockerfileImages')}
-                className="mt-0.5 h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                className="mt-0.5 h-4 w-4 rounded border-zinc-300 accent-zinc-900"
               />
               <div>
-                <div className="text-sm font-medium text-slate-800">
+                <div className="text-xs font-medium text-zinc-900">
                   Also scan container images referenced in Dockerfiles
                 </div>
-                <p className="text-xs text-slate-500">
+                <p className="mt-0.5 text-xs text-zinc-500">
                   Uncheck for a faster dependency-only scan of repository lockfiles and manifests.
                 </p>
               </div>
@@ -614,14 +609,14 @@ export function ScanForm({
               <button
                 type="button"
                 onClick={() => setShowAdvanced((s) => !s)}
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-600 hover:text-indigo-800"
+                className="inline-flex items-center gap-1 text-xs font-medium text-teal-700 hover:text-teal-900"
               >
                 {showAdvanced ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
                 Additional images ({extraImagesArray.fields.length})
               </button>
               {showAdvanced ? (
-                <div className="mt-3 space-y-2 rounded-lg border border-slate-200 bg-slate-50/50 p-3">
-                  <p className="text-xs text-slate-500">
+                <div className="mt-2.5 space-y-2 rounded-md border border-zinc-200 bg-[#F7F7F5] p-3">
+                  <p className="text-xs text-zinc-500">
                     Include extra container images to scan alongside this repository.
                   </p>
                   {extraImagesArray.fields.map((field, index) => (
@@ -630,22 +625,22 @@ export function ScanForm({
                         type="text"
                         placeholder="registry.example/app:1.2.3"
                         {...register(`extraImages.${index}.value`)}
-                        className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-mono text-xs text-slate-900 focus:border-indigo-500 focus:outline-none"
+                        className="flex-1 rounded-md border border-zinc-300 bg-white px-3 py-1.5 font-mono text-xs text-zinc-900 focus:border-zinc-900 focus:outline-none"
                       />
                       <button
                         type="button"
                         onClick={() => extraImagesArray.remove(index)}
-                        className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-400 hover:text-red-600"
+                        className="rounded-md border border-zinc-200 bg-white p-1.5 text-zinc-400 hover:text-red-700"
                         aria-label="Remove image"
                       >
-                        <Trash2 className="h-4 w-4" />
+                        <Trash2 className="h-3.5 w-3.5" />
                       </button>
                     </div>
                   ))}
                   <button
                     type="button"
                     onClick={() => extraImagesArray.append({ value: '' })}
-                    className="inline-flex items-center gap-1 rounded-lg border border-dashed border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:border-indigo-400 hover:text-indigo-600"
+                    className="inline-flex items-center gap-1 rounded-md border border-dashed border-zinc-300 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:border-zinc-500 hover:text-zinc-900"
                   >
                     <Plus className="h-3.5 w-3.5" />
                     Add image
@@ -659,7 +654,7 @@ export function ScanForm({
         {/* IMAGE FIELDS */}
         {kind === 'image' ? (
           <div>
-            <label htmlFor="image-ref" className="text-sm font-medium text-slate-700">
+            <label htmlFor="image-ref" className="text-xs font-medium text-zinc-700">
               Image reference
             </label>
             <input
@@ -669,39 +664,41 @@ export function ScanForm({
               {...register('ref', {
                 validate: (val) => (kind !== 'image' || val.trim().length > 0 ? true : 'Enter a container image reference'),
               })}
-              className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+              className="mt-1.5 w-full rounded-md border border-zinc-300 bg-white px-3 py-2 font-mono text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-900 focus:outline-none focus:ring-1 focus:ring-zinc-900"
             />
-            <p className="mt-1 text-xs text-slate-500">
+            <p className="mt-1 text-xs text-zinc-500">
               Uses your configured registry credentials (e.g. <code className="font-mono">~/.docker/config.json</code>).
             </p>
-            {errors.ref ? <p className="mt-1 text-xs font-medium text-red-600">{errors.ref.message}</p> : null}
+            {errors.ref ? <p className="mt-1 text-xs font-medium text-red-700">{errors.ref.message}</p> : null}
           </div>
         ) : null}
 
         {/* HELM STACK FIELDS */}
         {kind === 'stack' ? (
           <div className="space-y-5">
-            <div className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5 text-xs font-medium">
-              <button
-                type="button"
-                onClick={() => {
-                  setValue('stackSource', 'local');
-                  clearErrors();
-                }}
-                className={`rounded-md px-3 py-1.5 transition ${
-                  stackSource === 'local' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                Local Chart Folder
-              </button>
+            <div className="inline-flex rounded-md border border-zinc-200 bg-[#F2F2EE] p-0.5 text-xs font-medium">
+              {!disableLocalFs ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setValue('stackSource', 'local');
+                    clearErrors();
+                  }}
+                  className={`rounded px-3 py-1 transition ${
+                    stackSource === 'local' ? 'bg-white text-zinc-900 shadow-xs' : 'text-zinc-600 hover:text-zinc-900'
+                  }`}
+                >
+                  Local Chart Folder
+                </button>
+              ) : null}
               <button
                 type="button"
                 onClick={() => {
                   setValue('stackSource', 'git');
                   clearErrors();
                 }}
-                className={`rounded-md px-3 py-1.5 transition ${
-                  stackSource === 'git' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                className={`rounded px-3 py-1 transition ${
+                  stackSource === 'git' ? 'bg-white text-zinc-900 shadow-xs' : 'text-zinc-600 hover:text-zinc-900'
                 }`}
               >
                 Git Repository
@@ -712,8 +709,8 @@ export function ScanForm({
                   setValue('stackSource', 'remote');
                   clearErrors();
                 }}
-                className={`rounded-md px-3 py-1.5 transition ${
-                  stackSource === 'remote' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                className={`rounded px-3 py-1 transition ${
+                  stackSource === 'remote' ? 'bg-white text-zinc-900 shadow-xs' : 'text-zinc-600 hover:text-zinc-900'
                 }`}
               >
                 Remote OCI Chart
@@ -723,7 +720,7 @@ export function ScanForm({
             {stackSource === 'local' ? (
               <div>
                 <div className="flex items-center gap-1.5">
-                  <label htmlFor="stack-path" className="text-sm font-medium text-slate-700">
+                  <label htmlFor="stack-path" className="text-xs font-medium text-zinc-700">
                     Chart folder path
                   </label>
                   <HelpTrigger topicId="paths-workspace" onOpenHelp={onOpenHelp} />
@@ -739,24 +736,24 @@ export function ScanForm({
                           ? true
                           : 'Enter the local Helm chart folder',
                     })}
-                    className="flex-1 rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                    className="flex-1 rounded-md border border-zinc-300 bg-white px-3 py-2 font-mono text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-900 focus:outline-none focus:ring-1 focus:ring-zinc-900"
                   />
                   <button
                     type="button"
                     onClick={() => openBrowser('directory', getValues('path'), (p) => setValue('path', p, { shouldValidate: true }))}
-                    className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-zinc-300 bg-white px-3 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-50"
                   >
-                    <FolderOpen className="h-4 w-4 text-slate-500" />
+                    <FolderOpen className="h-3.5 w-3.5 text-zinc-500" />
                     Browse…
                   </button>
                 </div>
-                {errors.path ? <p className="mt-1 text-xs font-medium text-red-600">{errors.path.message}</p> : null}
+                {errors.path ? <p className="mt-1 text-xs font-medium text-red-700">{errors.path.message}</p> : null}
               </div>
             ) : stackSource === 'git' ? (
               <div className="space-y-3">
                 <div>
                   <div className="flex items-center gap-1.5">
-                    <label htmlFor="stack-git-url" className="text-sm font-medium text-slate-700">
+                    <label htmlFor="stack-git-url" className="text-xs font-medium text-zinc-700">
                       Git repository URL
                     </label>
                     <HelpTrigger topicId="git-repos" onOpenHelp={onOpenHelp} />
@@ -771,41 +768,41 @@ export function ScanForm({
                           ? true
                           : 'Enter a Git repository URL',
                     })}
-                    className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                    className="mt-1.5 w-full rounded-md border border-zinc-300 bg-white px-3 py-2 font-mono text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-900 focus:outline-none focus:ring-1 focus:ring-zinc-900"
                   />
                   {errors.gitUrl ? (
-                    <p className="mt-1 text-xs font-medium text-red-600">{errors.gitUrl.message}</p>
+                    <p className="mt-1 text-xs font-medium text-red-700">{errors.gitUrl.message}</p>
                   ) : null}
                 </div>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
-                    <label htmlFor="stack-git-ref" className="text-sm font-medium text-slate-700">
-                      Branch or tag <span className="font-normal text-slate-400">(optional)</span>
+                    <label htmlFor="stack-git-ref" className="text-xs font-medium text-zinc-700">
+                      Branch or tag <span className="font-normal text-zinc-400">(optional)</span>
                     </label>
                     <input
                       id="stack-git-ref"
                       type="text"
                       placeholder="main"
                       {...register('gitRef')}
-                      className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                      className="mt-1.5 w-full rounded-md border border-zinc-300 bg-white px-3 py-2 font-mono text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-900 focus:outline-none focus:ring-1 focus:ring-zinc-900"
                     />
                     {errors.gitRef ? (
-                      <p className="mt-1 text-xs font-medium text-red-600">{errors.gitRef.message}</p>
+                      <p className="mt-1 text-xs font-medium text-red-700">{errors.gitRef.message}</p>
                     ) : null}
                   </div>
                   <div>
-                    <label htmlFor="stack-git-subpath" className="text-sm font-medium text-slate-700">
-                      Chart subfolder <span className="font-normal text-slate-400">(optional)</span>
+                    <label htmlFor="stack-git-subpath" className="text-xs font-medium text-zinc-700">
+                      Chart subfolder <span className="font-normal text-zinc-400">(optional)</span>
                     </label>
                     <input
                       id="stack-git-subpath"
                       type="text"
                       placeholder="e.g. charts/my-app"
                       {...register('path')}
-                      className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                      className="mt-1.5 w-full rounded-md border border-zinc-300 bg-white px-3 py-2 font-mono text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-900 focus:outline-none focus:ring-1 focus:ring-zinc-900"
                     />
                     {errors.path ? (
-                      <p className="mt-1 text-xs font-medium text-red-600">{errors.path.message}</p>
+                      <p className="mt-1 text-xs font-medium text-red-700">{errors.path.message}</p>
                     ) : null}
                   </div>
                 </div>
@@ -813,7 +810,7 @@ export function ScanForm({
             ) : (
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <div className="sm:col-span-2">
-                  <label htmlFor="stack-chart" className="text-sm font-medium text-slate-700">
+                  <label htmlFor="stack-chart" className="text-xs font-medium text-zinc-700">
                     Remote chart URL
                   </label>
                   <input
@@ -826,22 +823,22 @@ export function ScanForm({
                           ? true
                           : 'Enter a remote OCI chart URL',
                     })}
-                    className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                    className="mt-1.5 w-full rounded-md border border-zinc-300 bg-white px-3 py-2 font-mono text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-900 focus:outline-none focus:ring-1 focus:ring-zinc-900"
                   />
                   {errors.chart ? (
-                    <p className="mt-1 text-xs font-medium text-red-600">{errors.chart.message}</p>
+                    <p className="mt-1 text-xs font-medium text-red-700">{errors.chart.message}</p>
                   ) : null}
                 </div>
                 <div>
-                  <label htmlFor="stack-version" className="text-sm font-medium text-slate-700">
-                    Chart version <span className="font-normal text-slate-400">(optional)</span>
+                  <label htmlFor="stack-version" className="text-xs font-medium text-zinc-700">
+                    Chart version <span className="font-normal text-zinc-400">(optional)</span>
                   </label>
                   <input
                     id="stack-version"
                     type="text"
                     placeholder="1.2.3"
                     {...register('version')}
-                    className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                    className="mt-1.5 w-full rounded-md border border-zinc-300 bg-white px-3 py-2 font-mono text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-900 focus:outline-none focus:ring-1 focus:ring-zinc-900"
                   />
                 </div>
               </div>
@@ -849,23 +846,23 @@ export function ScanForm({
 
             {/* GitOps Stage Discovery */}
             {stackSource !== 'remote' ? (
-              <div className="space-y-2.5 border-t border-slate-100 pt-4">
+              <div className="space-y-2.5 border-t border-zinc-100 pt-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5">
-                    <GitBranch className="h-4 w-4 text-slate-500" />
-                    <span className="text-sm font-medium text-slate-700">GitOps Stage</span>
-                    <span className="text-xs text-slate-400">(optional)</span>
+                    <GitBranch className="h-3.5 w-3.5 text-zinc-500" />
+                    <span className="text-xs font-medium text-zinc-700">GitOps Stage</span>
+                    <span className="text-xs text-zinc-400">(optional)</span>
                   </div>
                   <button
                     type="button"
                     onClick={handleDiscoverDeployments}
                     disabled={discoverMutation.isPending}
-                    className="inline-flex items-center gap-1.5 rounded-md border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 rounded-md border border-zinc-200 bg-white px-2.5 py-1 text-xs font-medium text-zinc-700 hover:border-zinc-300 hover:bg-zinc-50 disabled:opacity-50"
                   >
                     {discoverMutation.isPending ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
                     ) : (
-                      <GitBranch className="h-3.5 w-3.5" />
+                      <GitBranch className="h-3.5 w-3.5 text-zinc-500" />
                     )}
                     {discoverMutation.isPending ? 'Detecting stages...' : 'Detect GitOps Stages'}
                   </button>
@@ -875,20 +872,20 @@ export function ScanForm({
                   type="text"
                   placeholder="e.g. dev, staging, prod (auto-loads stage values from GitOps)"
                   {...register('stage')}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-1.5 font-mono text-xs text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none"
+                  className="w-full rounded-md border border-zinc-300 bg-white px-3 py-1.5 font-mono text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-900 focus:outline-none"
                 />
 
                 {deploymentsMsg ? (
-                  <p className="text-xs text-slate-500">{deploymentsMsg}</p>
+                  <p className="text-xs text-zinc-500">{deploymentsMsg}</p>
                 ) : null}
 
                 {deployments.length > 0 ? (
-                  <div className="space-y-2 rounded-lg border border-slate-200 bg-slate-50/70 p-3">
+                  <div className="space-y-2 rounded-md border border-zinc-200 bg-[#F7F7F5] p-3">
                     {deployments.map((dep) => (
                       <div key={`${dep.product}-${dep.dir}`} className="space-y-1.5">
                         <div className="flex items-center justify-between text-xs">
-                          <span className="font-semibold text-slate-800">{dep.product}</span>
-                          <span className="font-mono text-[11px] text-slate-500">{dep.chart}</span>
+                          <span className="font-semibold text-zinc-800">{dep.product}</span>
+                          <span className="font-mono text-[11px] text-zinc-500">{dep.chart}</span>
                         </div>
                         <div className="flex flex-wrap gap-1.5">
                           {(dep.stages ?? []).map((st) => {
@@ -898,15 +895,15 @@ export function ScanForm({
                                 key={`${dep.product}-${st.name}`}
                                 type="button"
                                 onClick={() => setValue('stage', selected ? '' : st.name)}
-                                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-xs font-medium transition ${
+                                className={`inline-flex items-center gap-1.5 rounded border px-2 py-0.5 font-mono text-xs font-medium transition ${
                                   selected
-                                    ? 'border-indigo-500 bg-indigo-600 text-white'
-                                    : 'border-slate-200 bg-white text-slate-700 hover:border-indigo-300 hover:bg-indigo-50'
+                                    ? 'border-zinc-900 bg-zinc-900 text-white'
+                                    : 'border-zinc-200 bg-white text-zinc-700 hover:border-zinc-400'
                                 }`}
                               >
                                 <span>{st.name}</span>
                                 {st.version ? (
-                                  <span className={selected ? 'text-indigo-100' : 'text-slate-400'}>
+                                  <span className={selected ? 'text-zinc-300' : 'text-zinc-400'}>
                                     v{st.version}
                                   </span>
                                 ) : null}
@@ -922,10 +919,10 @@ export function ScanForm({
             ) : null}
 
             {/* Values Files (Upload / Drag-and-Drop / Paste / Server Path) */}
-            <div className="space-y-3 border-t border-slate-100 pt-4">
+            <div className="space-y-3 border-t border-zinc-100 pt-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5">
-                  <span className="text-sm font-medium text-slate-700">Values files</span>
+                  <span className="text-xs font-medium text-zinc-700">Values files</span>
                   <HelpTrigger topicId="helm-values" onOpenHelp={onOpenHelp} />
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -943,33 +940,33 @@ export function ScanForm({
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
-                    className="inline-flex items-center gap-1 rounded-md border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
+                    className="inline-flex items-center gap-1 rounded-md border border-zinc-200 bg-white px-2.5 py-1 text-xs font-medium text-zinc-700 hover:border-zinc-300 hover:bg-zinc-50"
                   >
-                    <Upload className="h-3.5 w-3.5" />
-                    Import values.yaml
+                    <Upload className="h-3 w-3 text-zinc-500" />
+                    Import YAML
                   </button>
                   <button
                     type="button"
                     onClick={() => gitValuesArray.append({ git_url: '', git_ref: '', path: '', key: '' })}
-                    className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700"
+                    className="inline-flex items-center gap-1 rounded-md border border-zinc-200 bg-white px-2.5 py-1 text-xs font-medium text-zinc-700 hover:border-zinc-300 hover:bg-zinc-50"
                   >
-                    <GitBranch className="h-3.5 w-3.5" />
-                    From Git Repo
+                    <GitBranch className="h-3 w-3 text-zinc-500" />
+                    From Git
                   </button>
                   <button
                     type="button"
                     onClick={() => setShowPasteYaml((s) => !s)}
-                    className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-indigo-50 hover:text-indigo-700"
+                    className="inline-flex items-center gap-1 rounded-md border border-zinc-200 bg-white px-2.5 py-1 text-xs font-medium text-zinc-700 hover:border-zinc-300 hover:bg-zinc-50"
                   >
-                    <ClipboardPaste className="h-3.5 w-3.5" />
+                    <ClipboardPaste className="h-3 w-3 text-zinc-500" />
                     Paste YAML
                   </button>
                   <button
                     type="button"
                     onClick={() => valuesArray.append({ value: '' })}
-                    className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-indigo-50 hover:text-indigo-700"
+                    className="inline-flex items-center gap-1 rounded-md border border-zinc-200 bg-white px-2.5 py-1 text-xs font-medium text-zinc-700 hover:border-zinc-300 hover:bg-zinc-50"
                   >
-                    <Plus className="h-3.5 w-3.5" />
+                    <Plus className="h-3 w-3 text-zinc-500" />
                     Add path
                   </button>
                 </div>
@@ -984,36 +981,35 @@ export function ScanForm({
                 onDragLeave={() => setDragActive(false)}
                 onDrop={handleDrop}
                 onClick={() => fileInputRef.current?.click()}
-                className={`flex cursor-pointer items-center justify-center gap-2 rounded-lg border-2 border-dashed px-4 py-3 text-xs transition ${
+                className={`flex cursor-pointer items-center justify-center gap-2 rounded-md border border-dashed px-4 py-3 text-xs transition ${
                   dragActive
-                    ? 'border-indigo-500 bg-indigo-50 text-indigo-700'
-                    : 'border-slate-200 bg-slate-50/50 text-slate-500 hover:border-indigo-300 hover:bg-indigo-50/30'
+                    ? 'border-teal-700 bg-teal-50/40 text-teal-800'
+                    : 'border-zinc-300 bg-[#F7F7F5] text-zinc-500 hover:border-zinc-400'
                 }`}
               >
-                <Upload className="h-4 w-4 shrink-0 text-slate-400" />
+                <Upload className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
                 <span>
-                  Drop <code className="font-mono">values.yaml</code> / <code className="font-mono">values.yml</code>{' '}
-                  files here, or click to import from your computer
+                  Drop <code className="font-mono">values.yaml</code> files here, or click to import
                 </span>
               </div>
 
               {/* Paste YAML inline editor */}
               {showPasteYaml ? (
-                <div className="space-y-2 rounded-lg border border-indigo-200 bg-indigo-50/30 p-3">
+                <div className="space-y-2 rounded-md border border-zinc-200 bg-[#F7F7F5] p-3">
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                     <input
                       type="text"
                       value={pasteName}
                       onChange={(e) => setPasteName(e.target.value)}
                       placeholder="Filename (e.g. prod-values.yaml)"
-                      className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs text-slate-800 focus:border-indigo-500 focus:outline-none"
+                      className="rounded-md border border-zinc-300 bg-white px-2.5 py-1.5 font-mono text-xs text-zinc-900 focus:border-zinc-900 focus:outline-none"
                     />
                     <input
                       type="text"
                       value={pasteKey}
                       onChange={(e) => setPasteKey(e.target.value)}
                       placeholder="Optional #key (e.g. valuesFile)"
-                      className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs text-slate-800 focus:border-indigo-500 focus:outline-none"
+                      className="rounded-md border border-zinc-300 bg-white px-2.5 py-1.5 font-mono text-xs text-zinc-900 focus:border-zinc-900 focus:outline-none"
                     />
                   </div>
                   <textarea
@@ -1021,13 +1017,13 @@ export function ScanForm({
                     value={pasteContent}
                     onChange={(e) => setPasteContent(e.target.value)}
                     placeholder={'image:\n  repository: registry.example.com/api\n  tag: "2.4.1"'}
-                    className="w-full rounded-md border border-slate-300 bg-white p-2.5 font-mono text-xs text-slate-800 focus:border-indigo-500 focus:outline-none"
+                    className="w-full rounded-md border border-zinc-300 bg-white p-2.5 font-mono text-xs text-zinc-900 focus:border-zinc-900 focus:outline-none"
                   />
                   <div className="flex justify-end gap-2">
                     <button
                       type="button"
                       onClick={() => setShowPasteYaml(false)}
-                      className="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50"
+                      className="rounded-md border border-zinc-300 bg-white px-2.5 py-1 text-xs font-medium text-zinc-700 hover:bg-zinc-50"
                     >
                       Cancel
                     </button>
@@ -1035,7 +1031,7 @@ export function ScanForm({
                       type="button"
                       onClick={handleAddPastedYaml}
                       disabled={!pasteContent.trim()}
-                      className="rounded-md bg-indigo-600 px-3 py-1 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-40"
+                      className="rounded-md bg-zinc-900 px-3 py-1 text-xs font-medium text-white hover:bg-zinc-800 disabled:opacity-40"
                     >
                       Add YAML
                     </button>
@@ -1049,23 +1045,23 @@ export function ScanForm({
                   {inlineValuesArray.fields.map((field, index) => (
                     <div
                       key={field.id}
-                      className="flex flex-wrap items-center gap-2 rounded-lg border border-sky-200 bg-sky-50/50 px-3 py-2"
+                      className="flex flex-wrap items-center gap-2 rounded-md border border-zinc-200 bg-[#F7F7F5] px-3 py-2"
                     >
-                      <FileCode2 className="h-4 w-4 shrink-0 text-sky-600" />
-                      <span className="font-mono text-xs font-semibold text-slate-800">{field.filename}</span>
-                      <span className="text-[11px] text-slate-500">
+                      <FileCode2 className="h-3.5 w-3.5 shrink-0 text-teal-700" />
+                      <span className="font-mono text-xs font-medium text-zinc-900">{field.filename}</span>
+                      <span className="text-[11px] tabular-nums text-zinc-500">
                         ({field.content.split('\n').length} lines)
                       </span>
                       <input
                         type="text"
                         placeholder="Optional #key"
                         {...register(`inlineValues.${index}.key`)}
-                        className="ml-auto w-36 rounded-md border border-slate-300 bg-white px-2 py-1 font-mono text-[11px] text-slate-800 focus:border-indigo-500 focus:outline-none"
+                        className="ml-auto w-36 rounded-md border border-zinc-300 bg-white px-2 py-1 font-mono text-[11px] text-zinc-800 focus:border-zinc-900 focus:outline-none"
                       />
                       <button
                         type="button"
                         onClick={() => inlineValuesArray.remove(index)}
-                        className="rounded-md border border-slate-200 bg-white p-1 text-slate-400 hover:text-red-600"
+                        className="rounded border border-zinc-200 bg-white p-1 text-zinc-400 hover:text-red-700"
                         aria-label="Remove imported values file"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
@@ -1081,18 +1077,18 @@ export function ScanForm({
                   {gitValuesArray.fields.map((field, idx) => (
                     <div
                       key={field.id}
-                      className="space-y-2 rounded-lg border border-indigo-200 bg-indigo-50/30 p-3"
+                      className="space-y-2 rounded-md border border-zinc-200 bg-[#F7F7F5] p-3"
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-800">
-                          <GitBranch className="h-3.5 w-3.5" />
+                        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-800">
+                          <GitBranch className="h-3.5 w-3.5 text-teal-700" />
                           External Git Values Repo #{idx + 1}
                         </span>
                         <button
                           type="button"
                           onClick={() => gitValuesArray.remove(idx)}
                           aria-label="Remove Git values file"
-                          className="rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600"
+                          className="rounded p-1 text-zinc-400 hover:bg-red-50 hover:text-red-700"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -1102,13 +1098,13 @@ export function ScanForm({
                           type="text"
                           placeholder="https://github.com/org/gitops-repo.git"
                           {...register(`gitValues.${idx}.git_url`)}
-                          className="sm:col-span-2 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none"
+                          className="sm:col-span-2 rounded-md border border-zinc-300 bg-white px-2.5 py-1.5 font-mono text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-900 focus:outline-none"
                         />
                         <input
                           type="text"
                           placeholder="Branch / tag (optional)"
                           {...register(`gitValues.${idx}.git_ref`)}
-                          className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none"
+                          className="rounded-md border border-zinc-300 bg-white px-2.5 py-1.5 font-mono text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-900 focus:outline-none"
                         />
                       </div>
                       <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
@@ -1116,13 +1112,13 @@ export function ScanForm({
                           type="text"
                           placeholder="File path in repo (e.g. envs/prod/values.yaml)"
                           {...register(`gitValues.${idx}.path`)}
-                          className="sm:col-span-2 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none"
+                          className="sm:col-span-2 rounded-md border border-zinc-300 bg-white px-2.5 py-1.5 font-mono text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-900 focus:outline-none"
                         />
                         <input
                           type="text"
                           placeholder="#key (optional, e.g. valuesFile)"
                           {...register(`gitValues.${idx}.key`)}
-                          className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none"
+                          className="rounded-md border border-zinc-300 bg-white px-2.5 py-1.5 font-mono text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-900 focus:outline-none"
                         />
                       </div>
                     </div>
@@ -1139,7 +1135,7 @@ export function ScanForm({
                         type="text"
                         placeholder="/workspace/deploy/prod.yaml or release.yaml#values"
                         {...register(`values.${index}.value`)}
-                        className="flex-1 rounded-lg border border-slate-300 px-3 py-1.5 font-mono text-xs text-slate-900 focus:border-indigo-500 focus:outline-none"
+                        className="flex-1 rounded-md border border-zinc-300 bg-white px-3 py-1.5 font-mono text-xs text-zinc-900 focus:border-zinc-900 focus:outline-none"
                       />
                       <button
                         type="button"
@@ -1148,7 +1144,7 @@ export function ScanForm({
                             setValue(`values.${index}.value`, p),
                           )
                         }
-                        className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                        className="rounded-md border border-zinc-300 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50"
                         title="Browse server files"
                       >
                         <FolderOpen className="h-3.5 w-3.5" />
@@ -1156,38 +1152,38 @@ export function ScanForm({
                       <button
                         type="button"
                         onClick={() => valuesArray.remove(index)}
-                        className="rounded-lg border border-slate-200 p-1.5 text-slate-400 hover:text-red-600"
+                        className="rounded-md border border-zinc-200 p-1.5 text-zinc-400 hover:text-red-700"
                         aria-label="Remove values file"
                       >
-                        <Trash2 className="h-4 w-4" />
+                        <Trash2 className="h-3.5 w-3.5" />
                       </button>
                     </div>
                   ))}
                 </div>
               ) : null}
               {errors.values ? (
-                <p className="text-xs font-medium text-red-600">{errors.values.message}</p>
+                <p className="text-xs font-medium text-red-700">{errors.values.message}</p>
               ) : null}
             </div>
 
             {/* Helm --set key/value pairs */}
-            <div className="space-y-2 border-t border-slate-100 pt-4">
+            <div className="space-y-2 border-t border-zinc-100 pt-4">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-1.5">
-                  <span className="text-sm font-medium text-slate-700">Helm --set overrides</span>
+                  <span className="text-xs font-medium text-zinc-700">Helm --set overrides</span>
                   <HelpTrigger topicId="helm-sets" onOpenHelp={onOpenHelp} />
                 </div>
                 <button
                   type="button"
                   onClick={() => setsArray.append({ key: '', value: '' })}
-                  className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-indigo-50 hover:text-indigo-700"
+                  className="inline-flex items-center gap-1 rounded-md border border-zinc-200 bg-white px-2.5 py-1 text-xs font-medium text-zinc-700 hover:border-zinc-300 hover:bg-zinc-50"
                 >
-                  <Plus className="h-3.5 w-3.5" />
+                  <Plus className="h-3 w-3 text-zinc-500" />
                   Add override
                 </button>
               </div>
               {setsArray.fields.length === 0 ? (
-                <p className="text-xs text-slate-400">
+                <p className="text-xs text-zinc-400">
                   Optional. Override chart values such as deployed image tags (<code className="font-mono">api.image.tag</code>).
                 </p>
               ) : (
@@ -1198,22 +1194,22 @@ export function ScanForm({
                         type="text"
                         placeholder="api.image.tag"
                         {...register(`sets.${index}.key`)}
-                        className="w-1/2 rounded-lg border border-slate-300 px-3 py-1.5 font-mono text-xs text-slate-900 focus:border-indigo-500 focus:outline-none"
+                        className="w-1/2 rounded-md border border-zinc-300 bg-white px-3 py-1.5 font-mono text-xs text-zinc-900 focus:border-zinc-900 focus:outline-none"
                       />
-                      <span className="text-xs font-bold text-slate-400">=</span>
+                      <span className="text-xs font-semibold text-zinc-400">=</span>
                       <input
                         type="text"
                         placeholder="2.4.1"
                         {...register(`sets.${index}.value`)}
-                        className="w-1/2 rounded-lg border border-slate-300 px-3 py-1.5 font-mono text-xs text-slate-900 focus:border-indigo-500 focus:outline-none"
+                        className="w-1/2 rounded-md border border-zinc-300 bg-white px-3 py-1.5 font-mono text-xs text-zinc-900 focus:border-zinc-900 focus:outline-none"
                       />
                       <button
                         type="button"
                         onClick={() => setsArray.remove(index)}
-                        className="rounded-lg border border-slate-200 p-1.5 text-slate-400 hover:text-red-600"
+                        className="rounded-md border border-zinc-200 p-1.5 text-zinc-400 hover:text-red-700"
                         aria-label="Remove override"
                       >
-                        <Trash2 className="h-4 w-4" />
+                        <Trash2 className="h-3.5 w-3.5" />
                       </button>
                     </div>
                   ))}
@@ -1222,23 +1218,23 @@ export function ScanForm({
             </div>
 
             {/* Placeholder substitutions */}
-            <div className="space-y-2 border-t border-slate-100 pt-4">
+            <div className="space-y-2 border-t border-zinc-100 pt-4">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-1.5">
-                  <span className="text-sm font-medium text-slate-700">Placeholder substitutions</span>
+                  <span className="text-xs font-medium text-zinc-700">Placeholder substitutions</span>
                   <HelpTrigger topicId="helm-subst" onOpenHelp={onOpenHelp} />
                 </div>
                 <button
                   type="button"
                   onClick={() => substArray.append({ key: '', value: '' })}
-                  className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-indigo-50 hover:text-indigo-700"
+                  className="inline-flex items-center gap-1 rounded-md border border-zinc-200 bg-white px-2.5 py-1 text-xs font-medium text-zinc-700 hover:border-zinc-300 hover:bg-zinc-50"
                 >
-                  <Plus className="h-3.5 w-3.5" />
+                  <Plus className="h-3 w-3 text-zinc-500" />
                   Add substitution
                 </button>
               </div>
               {substArray.fields.length === 0 ? (
-                <p className="text-xs text-slate-400">
+                <p className="text-xs text-zinc-400">
                   Optional. Replace pipeline tokens like <code className="font-mono">myRegistry</code> with a real registry host.
                 </p>
               ) : (
@@ -1249,22 +1245,22 @@ export function ScanForm({
                         type="text"
                         placeholder="myRegistry"
                         {...register(`subst.${index}.key`)}
-                        className="w-1/2 rounded-lg border border-slate-300 px-3 py-1.5 font-mono text-xs text-slate-900 focus:border-indigo-500 focus:outline-none"
+                        className="w-1/2 rounded-md border border-zinc-300 bg-white px-3 py-1.5 font-mono text-xs text-zinc-900 focus:border-zinc-900 focus:outline-none"
                       />
-                      <span className="text-xs font-bold text-slate-400">→</span>
+                      <span className="text-xs font-semibold text-zinc-400">→</span>
                       <input
                         type="text"
                         placeholder="registry.example.com"
                         {...register(`subst.${index}.value`)}
-                        className="w-1/2 rounded-lg border border-slate-300 px-3 py-1.5 font-mono text-xs text-slate-900 focus:border-indigo-500 focus:outline-none"
+                        className="w-1/2 rounded-md border border-zinc-300 bg-white px-3 py-1.5 font-mono text-xs text-zinc-900 focus:border-zinc-900 focus:outline-none"
                       />
                       <button
                         type="button"
                         onClick={() => substArray.remove(index)}
-                        className="rounded-lg border border-slate-200 p-1.5 text-slate-400 hover:text-red-600"
+                        className="rounded-md border border-zinc-200 p-1.5 text-zinc-400 hover:text-red-700"
                         aria-label="Remove substitution"
                       >
-                        <Trash2 className="h-4 w-4" />
+                        <Trash2 className="h-3.5 w-3.5" />
                       </button>
                     </div>
                   ))}
@@ -1273,29 +1269,29 @@ export function ScanForm({
             </div>
 
             {/* Stack Scan Options */}
-            <div className="grid grid-cols-1 gap-2.5 border-t border-slate-100 pt-4 sm:grid-cols-2">
-              <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-slate-200 bg-slate-50/70 p-3">
+            <div className="grid grid-cols-1 gap-2.5 border-t border-zinc-100 pt-4 sm:grid-cols-2">
+              <label className="flex cursor-pointer items-start gap-2.5 rounded-md border border-zinc-200 bg-[#F7F7F5] p-3">
                 <input
                   type="checkbox"
                   {...register('noRepo')}
-                  className="mt-0.5 h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                  className="mt-0.5 h-4 w-4 rounded border-zinc-300 accent-zinc-900"
                 />
                 <div>
-                  <div className="text-xs font-semibold text-slate-800">Images only (--no-repo)</div>
-                  <p className="text-[11px] text-slate-500">Skip scanning source lockfiles in the chart repository.</p>
+                  <div className="text-xs font-medium text-zinc-900">Images only (--no-repo)</div>
+                  <p className="mt-0.5 text-[11px] text-zinc-500">Skip scanning source lockfiles in the chart repository.</p>
                 </div>
               </label>
 
-              <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-slate-200 bg-slate-50/70 p-3">
+              <label className="flex cursor-pointer items-start gap-2.5 rounded-md border border-zinc-200 bg-[#F7F7F5] p-3">
                 <input
                   type="checkbox"
                   {...register('allowMissingValues')}
-                  className="mt-0.5 h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                  className="mt-0.5 h-4 w-4 rounded border-zinc-300 accent-zinc-900"
                 />
                 <div>
-                  <div className="text-xs font-semibold text-slate-800">Don&apos;t pause on unresolved placeholders</div>
-                  <p className="text-[11px] text-slate-500">
-                    Unchecked (recommended): automatically pauses and asks you to fill missing Helm values.
+                  <div className="text-xs font-medium text-zinc-900">Don&apos;t pause on unresolved placeholders</div>
+                  <p className="mt-0.5 text-[11px] text-zinc-500">
+                    Unchecked (recommended): pauses to let you fill missing Helm values.
                   </p>
                 </div>
               </label>
@@ -1304,33 +1300,35 @@ export function ScanForm({
         ) : null}
       </section>
 
-      {/* Step 3: Quality Gates & Config (Collapsible) */}
-      <section className="rounded-xl border border-slate-200 bg-white shadow-xs">
+      {/* Quality Gates & Config (Collapsible) */}
+      <section className="rounded-md border border-zinc-200 bg-white">
         <button
           type="button"
           onClick={() => setShowGates((s) => !s)}
-          className="flex w-full items-center justify-between px-5 py-3.5 text-left"
+          className="flex w-full items-center justify-between px-5 py-3 text-left"
         >
           <div className="flex items-center gap-2">
-            <ShieldAlert className="h-4 w-4 text-slate-500" />
-            <span className="text-sm font-semibold text-slate-900">Quality Gates &amp; Config</span>
-            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
-              {hasCustomGates ? 'Customized' : 'Optional · Using defaults'}
+            <ShieldAlert className="h-3.5 w-3.5 text-zinc-500" />
+            <span className="text-xs font-semibold uppercase tracking-wider text-zinc-700">
+              Quality Gates &amp; Config
+            </span>
+            <span className="text-xs text-zinc-400">
+              {hasCustomGates ? '· Customized' : '· Defaults'}
             </span>
           </div>
           {showGates ? (
-            <ChevronDown className="h-4 w-4 text-slate-400" />
+            <ChevronDown className="h-4 w-4 text-zinc-400" />
           ) : (
-            <ChevronRight className="h-4 w-4 text-slate-400" />
+            <ChevronRight className="h-4 w-4 text-zinc-400" />
           )}
         </button>
 
         {showGates ? (
-          <div className="space-y-4 border-t border-slate-100 px-5 py-4">
+          <div className="space-y-4 border-t border-zinc-200 px-5 py-4">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
                 <div className="flex items-center gap-1.5">
-                  <label htmlFor="fail-on" className="text-sm font-medium text-slate-700">
+                  <label htmlFor="fail-on" className="text-xs font-medium text-zinc-700">
                     Fail gate on severity
                   </label>
                   <HelpTrigger topicId="quality-gates" onOpenHelp={onOpenHelp} />
@@ -1338,7 +1336,7 @@ export function ScanForm({
                 <select
                   id="fail-on"
                   {...register('failOn')}
-                  className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                  className="mt-1.5 w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-xs text-zinc-900 focus:border-zinc-900 focus:outline-none focus:ring-1 focus:ring-zinc-900"
                 >
                   <option value="">Use config default</option>
                   <option value="critical">Critical only</option>
@@ -1350,7 +1348,7 @@ export function ScanForm({
 
               <div>
                 <div className="flex items-center gap-1.5">
-                  <label htmlFor="config-file" className="text-sm font-medium text-slate-700">
+                  <label htmlFor="config-file" className="text-xs font-medium text-zinc-700">
                     Config file override
                   </label>
                   <HelpTrigger topicId="config-file" onOpenHelp={onOpenHelp} />
@@ -1361,7 +1359,7 @@ export function ScanForm({
                     type="text"
                     placeholder="Default: folder's .vulnscanner.yaml"
                     {...register('configFile')}
-                    className="flex-1 rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                    className="flex-1 rounded-md border border-zinc-300 bg-white px-3 py-2 font-mono text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-900 focus:outline-none focus:ring-1 focus:ring-zinc-900"
                   />
                   <button
                     type="button"
@@ -1370,26 +1368,26 @@ export function ScanForm({
                         setValue('configFile', p),
                       )
                     }
-                    className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                    className="inline-flex shrink-0 items-center gap-1 rounded-md border border-zinc-300 bg-white px-2.5 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-50"
                   >
-                    <FolderOpen className="h-4 w-4 text-slate-500" />
+                    <FolderOpen className="h-3.5 w-3.5 text-zinc-500" />
                   </button>
                 </div>
                 {errors.configFile ? (
-                  <p className="mt-1 text-xs font-medium text-red-600">{errors.configFile.message}</p>
+                  <p className="mt-1 text-xs font-medium text-red-700">{errors.configFile.message}</p>
                 ) : null}
               </div>
             </div>
 
-            <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-slate-200 bg-slate-50/70 p-3">
+            <label className="flex cursor-pointer items-start gap-2.5 rounded-md border border-zinc-200 bg-[#F7F7F5] p-3">
               <input
                 type="checkbox"
                 {...register('failOnUnchecked')}
-                className="mt-0.5 h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                className="mt-0.5 h-4 w-4 rounded border-zinc-300 accent-zinc-900"
               />
               <div>
-                <div className="text-sm font-medium text-slate-800">Fail gate if any target could not be checked</div>
-                <p className="text-xs text-slate-500">
+                <div className="text-xs font-medium text-zinc-900">Fail gate if any target could not be checked</div>
+                <p className="mt-0.5 text-xs text-zinc-500">
                   Recommended for CI/release verification so private or unreachable images don&apos;t pass silently.
                 </p>
               </div>
@@ -1399,13 +1397,13 @@ export function ScanForm({
       </section>
 
       {/* Action Buttons */}
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center gap-2.5 pt-1">
         <button
           type="submit"
           disabled={isSubmitting || isInspecting}
-          className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
+          className="inline-flex items-center gap-1.5 rounded-md bg-zinc-900 px-4 py-2 text-xs font-medium text-white transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-50"
         >
-          <Play className="h-4 w-4" />
+          <Play className="h-3.5 w-3.5" />
           {isSubmitting ? 'Starting scan...' : 'Start Scan'}
         </button>
 
@@ -1415,10 +1413,10 @@ export function ScanForm({
               type="button"
               onClick={submitInspect}
               disabled={isSubmitting || isInspecting}
-              className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-md border border-zinc-300 bg-white px-3.5 py-2 text-xs font-medium text-zinc-800 transition hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              <SearchCheck className="h-4 w-4 text-indigo-600" />
-              {isInspecting ? 'Inspecting stack...' : 'Inspect Stack First (No Scan)'}
+              <SearchCheck className="h-3.5 w-3.5 text-teal-700" />
+              {isInspecting ? 'Inspecting...' : 'Inspect Stack First'}
             </button>
             <HelpTrigger topicId="inspect-stack" onOpenHelp={onOpenHelp} />
           </div>
@@ -1428,17 +1426,17 @@ export function ScanForm({
           <button
             type="button"
             onClick={() => onRequestSaveScan(formValuesToRequest(getValues()))}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50/60 px-3.5 py-2.5 text-xs font-semibold text-indigo-700 shadow-xs transition hover:bg-indigo-100"
+            className="inline-flex items-center gap-1.5 rounded-md border border-zinc-200 bg-white px-3 py-2 text-xs font-medium text-zinc-700 transition hover:border-zinc-300 hover:bg-zinc-50"
           >
-            <Bookmark className="h-4 w-4" />
-            Save Scan
+            <Bookmark className="h-3.5 w-3.5 text-zinc-500" />
+            Save
           </button>
           <button
             type="button"
             onClick={() => setShowCmdModal(true)}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50"
+            className="inline-flex items-center gap-1.5 rounded-md border border-zinc-200 bg-white px-3 py-2 text-xs font-medium text-zinc-700 transition hover:border-zinc-300 hover:bg-zinc-50"
           >
-            <Terminal className="h-4 w-4 text-slate-500" />
+            <Terminal className="h-3.5 w-3.5 text-zinc-500" />
             CLI / Config
           </button>
         </div>

@@ -5,7 +5,9 @@ import {
   BookOpen,
   CheckCircle2,
   Clock,
+  KeyRound,
   Loader2,
+  LogOut,
   Pencil,
   Play,
   Plus,
@@ -13,10 +15,17 @@ import {
   ShieldAlert,
   Tag,
   Trash2,
+  User,
   XCircle,
 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import type { InspectionResponse, ScanCreateRequest, ScanSummaryItem } from './api/generated/model';
+import {
+  getListSavedScansQueryKey,
+  useDeleteSavedScan,
+  useListSavedScans,
+  useUpsertSavedScan,
+} from './api/generated/saved-scans/saved-scans';
 import {
   getGetScanQueryKey,
   getListScansQueryKey,
@@ -30,28 +39,29 @@ import {
 import { useInspectStack } from './api/generated/stacks/stacks';
 import { useGetHealth } from './api/generated/system/system';
 import { ApiError } from './api/mutator';
-import { DocsSidebar } from './components/DocsSidebar';
+import { useAuth } from './auth/AuthProvider';
+import { CredentialsModal } from './components/CredentialsModal';
+import { GuidePage } from './components/GuidePage';
 import { InspectionView } from './components/InspectionView';
 import type { SubmittedHelmValues } from './components/MissingTagsForm';
 import { SaveScanModal } from './components/SaveScanModal';
 import { ScanDetailView } from './components/ScanDetailView';
 import { ScanForm } from './components/ScanForm';
+import { resolveTopicId } from './docs/topics';
 import {
-  deleteSavedScan,
   loadRecentScans,
-  loadSavedScans,
   removeRecentScan,
-  saveNamedScan,
   saveRecentScan,
   type RecentScanEntry,
-  type SavedScanEntry,
 } from './utils/storage';
 import {
   loadLastInspection,
   navigatePath,
   parseRoute,
+  readGuideParam,
   routeToPath,
   saveLastInspection,
+  setGuideParam,
 } from './utils/urlState';
 
 type ActiveView =
@@ -75,18 +85,21 @@ function initialViewFromLocation(): ActiveView {
 
 export function App() {
   const queryClient = useQueryClient();
+  const { oidcEnabled, user, logout } = useAuth();
   const [view, setView] = useState<ActiveView>(() => initialViewFromLocation());
   const [draftRequest, setDraftRequest] = useState<ScanCreateRequest | null>(null);
   const [recentScans, setRecentScans] = useState<RecentScanEntry[]>(() => loadRecentScans());
-  const [savedScans, setSavedScans] = useState<SavedScanEntry[]>(() => loadSavedScans());
+  const [credentialsOpen, setCredentialsOpen] = useState(false);
   const [saveModalState, setSaveModalState] = useState<{
     open: boolean;
     request: ScanCreateRequest | null;
     initialName?: string;
     existingId?: string;
   }>({ open: false, request: null });
-  const [docsOpen, setDocsOpen] = useState(true);
-  const [activeDocTopic, setActiveDocTopic] = useState<string | null>('overview');
+  const [guideOpen, setGuideOpen] = useState<boolean>(() => readGuideParam().open);
+  const [activeDocTopic, setActiveDocTopic] = useState<string | null>(() =>
+    resolveTopicId(readGuideParam().topicId),
+  );
   const [formError, setFormError] = useState<ApiError | null>(null);
   const [valuesError, setValuesError] = useState<string | null>(null);
 
@@ -97,6 +110,10 @@ export function App() {
   const scansQuery = useListScans({
     query: { refetchInterval: 3000 },
   });
+
+  const savedScansQuery = useListSavedScans();
+  const createSavedScanMutation = useUpsertSavedScan();
+  const deleteSavedScanMutation = useDeleteSavedScan();
 
   const activeScanId = view.kind === 'scan' ? view.scanId : '';
   const scanDetailQuery = useGetScan(activeScanId, {
@@ -117,6 +134,7 @@ export function App() {
   const inspectStackMutation = useInspectStack();
 
   const goToView = useCallback((next: ActiveView, options?: { replace?: boolean }) => {
+    setGuideOpen(false);
     setView(next);
     if (next.kind === 'new') {
       navigatePath('/', { replace: options?.replace });
@@ -135,15 +153,43 @@ export function App() {
       setValuesError(null);
       setFormError(null);
       setView(initialViewFromLocation());
+      const nextGuide = readGuideParam();
+      setGuideOpen(nextGuide.open);
+      setActiveDocTopic(resolveTopicId(nextGuide.topicId));
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
-  const openHelp = useCallback((topicId: string) => {
-    setActiveDocTopic(topicId);
-    setDocsOpen(true);
+  const openHelp = useCallback(
+    (topicId: string) => {
+      const resolved = resolveTopicId(topicId) ?? 'overview';
+      setActiveDocTopic(resolved);
+      setGuideOpen(true);
+      setGuideParam(resolved, { replace: guideOpen });
+    },
+    [guideOpen],
+  );
+
+  const selectGuideTopic = useCallback((topicId: string) => {
+    const resolved = resolveTopicId(topicId) ?? 'overview';
+    setActiveDocTopic(resolved);
+    setGuideParam(resolved, { replace: true });
   }, []);
+
+  const closeGuide = useCallback(() => {
+    setGuideOpen(false);
+    setGuideParam(null);
+  }, []);
+
+  const toggleGuide = useCallback(() => {
+    if (guideOpen) {
+      closeGuide();
+    } else {
+      setGuideOpen(true);
+      setGuideParam(activeDocTopic ?? '1');
+    }
+  }, [guideOpen, closeGuide, activeDocTopic]);
 
   const refreshScans = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: getListScansQueryKey() });
@@ -262,27 +308,44 @@ export function App() {
   };
 
   const handleSaveNamedScan = (name: string, req: ScanCreateRequest) => {
-    setSavedScans(saveNamedScan(name, req, saveModalState.existingId));
+    createSavedScanMutation.mutate(
+      { data: { name, request: req } },
+      {
+        onSuccess: () => {
+          void queryClient.invalidateQueries({ queryKey: getListSavedScansQueryKey() });
+        },
+      },
+    );
+  };
+
+  const handleDeleteSavedScan = (savedId: string) => {
+    deleteSavedScanMutation.mutate(
+      { entryId: savedId },
+      {
+        onSuccess: () => {
+          void queryClient.invalidateQueries({ queryKey: getListSavedScansQueryKey() });
+        },
+      },
+    );
   };
 
   const scans = scansQuery.data?.data ?? [];
+  const savedScans = savedScansQuery.data?.data ?? [];
   const health = healthQuery.data?.data;
   const activeScan = scanDetailQuery.data?.status === 200 ? scanDetailQuery.data.data : null;
 
   return (
-    <div className="flex h-screen w-screen overflow-hidden bg-slate-50 text-slate-900">
+    <div className="flex h-screen w-screen overflow-hidden bg-[#F7F7F5] text-zinc-900">
       {/* Left Sidebar: Branding + New Scan + Scan History + Recent Configs */}
-      <aside className="flex w-64 shrink-0 flex-col border-r border-slate-200 bg-white">
-        <div className="flex items-center gap-2.5 border-b border-slate-200 px-4 py-3.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 text-white shadow-xs">
-            <Shield className="h-4 w-4" />
+      <aside className="flex w-60 shrink-0 flex-col border-r border-zinc-200 bg-[#F2F2EE]">
+        <div className="flex h-12 items-center justify-between border-b border-zinc-200 px-4">
+          <div className="flex items-center gap-2">
+            <Shield className="h-4 w-4 text-zinc-900" strokeWidth={2.25} />
+            <span className="text-sm font-semibold tracking-tight text-zinc-900">VulnScanner</span>
           </div>
-          <div>
-            <div className="text-sm font-bold tracking-tight text-slate-900">VulnScanner</div>
-            <div className="text-[11px] text-slate-400">
-              {health ? `Engine v${health.vulnscanner_version}` : 'Connecting...'}
-            </div>
-          </div>
+          <span className="font-mono text-[10px] text-zinc-500">
+            {health ? `v${health.vulnscanner_version}` : '...'}
+          </span>
         </div>
 
         <div className="p-3">
@@ -292,21 +355,21 @@ export function App() {
               setFormError(null);
               goToView({ kind: 'new' });
             }}
-            className="flex w-full items-center justify-center gap-2 rounded-lg bg-indigo-600 px-3 py-2 text-sm font-semibold text-white shadow-xs transition hover:bg-indigo-700"
+            className="flex w-full items-center justify-center gap-1.5 rounded-md bg-zinc-900 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-zinc-800"
           >
-            <Plus className="h-4 w-4" />
+            <Plus className="h-3.5 w-3.5" />
             New Scan
           </button>
         </div>
 
-        <div className="px-4 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-          Session Scans ({scans.length})
+        <div className="px-4 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+          Session Scans <span className="tabular-nums text-zinc-400">({scans.length})</span>
         </div>
 
-        <nav className="flex-1 space-y-1 overflow-y-auto px-2 pb-4">
+        <nav className="flex-1 space-y-0.5 overflow-y-auto px-2 pb-4">
           {scans.length === 0 ? (
-            <div className="px-2 py-5 text-center text-xs text-slate-400">
-              No scans yet. Start a scan to see history here.
+            <div className="px-2 py-5 text-center text-xs text-zinc-400">
+              No scans in this session yet.
             </div>
           ) : (
             scans.map((item) => (
@@ -324,16 +387,16 @@ export function App() {
           )}
 
           {savedScans.length > 0 ? (
-            <div className="mt-4 border-t border-slate-100 pt-3">
-              <div className="flex items-center gap-1.5 px-2 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-indigo-600">
-                <Bookmark className="h-3 w-3" />
-                Saved Scans ({savedScans.length})
+            <div className="mt-4 border-t border-zinc-200/80 pt-3">
+              <div className="flex items-center gap-1.5 px-2 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+                <Bookmark className="h-3 w-3 text-teal-700" />
+                Saved <span className="tabular-nums text-zinc-400">({savedScans.length})</span>
               </div>
-              <div className="space-y-1">
+              <div className="space-y-0.5">
                 {savedScans.map((entry) => (
                   <div
                     key={entry.id}
-                    className="group flex items-center gap-1 rounded-lg border border-transparent px-2 py-1.5 text-xs text-slate-600 hover:border-indigo-100 hover:bg-indigo-50/50"
+                    className="group flex items-center gap-1 rounded-md px-2 py-1.5 text-xs text-zinc-700 hover:bg-zinc-200/60"
                   >
                     <button
                       type="button"
@@ -345,8 +408,8 @@ export function App() {
                       title={`Load "${entry.name}" in form`}
                       className="min-w-0 flex-1 text-left"
                     >
-                      <div className="truncate text-xs font-semibold text-slate-800">{entry.name}</div>
-                      <div className="text-[10px] capitalize text-slate-400">
+                      <div className="truncate text-xs font-medium text-zinc-900">{entry.name}</div>
+                      <div className="text-[10px] capitalize text-zinc-500">
                         {entry.kind}
                         {entry.request.stage ? ` · ${entry.request.stage}` : ''}
                       </div>
@@ -356,9 +419,9 @@ export function App() {
                       onClick={() => handleStartScan(entry.request)}
                       disabled={createScanMutation.isPending}
                       title={`Run "${entry.name}" now`}
-                      className="inline-flex rounded p-1 text-indigo-600 hover:bg-indigo-100 disabled:opacity-40"
+                      className="inline-flex rounded p-1 text-zinc-600 hover:bg-zinc-300/70 hover:text-zinc-900 disabled:opacity-40"
                     >
-                      <Play className="h-3.5 w-3.5" />
+                      <Play className="h-3 w-3" />
                     </button>
                     <button
                       type="button"
@@ -368,15 +431,15 @@ export function App() {
                         goToView({ kind: 'new' });
                       }}
                       title="Edit in form"
-                      className="hidden rounded p-1 text-slate-400 hover:bg-slate-200 hover:text-slate-700 group-hover:inline-flex"
+                      className="hidden rounded p-1 text-zinc-400 hover:bg-zinc-300/70 hover:text-zinc-800 group-hover:inline-flex"
                     >
                       <Pencil className="h-3 w-3" />
                     </button>
                     <button
                       type="button"
-                      onClick={() => setSavedScans(deleteSavedScan(entry.id))}
+                      onClick={() => handleDeleteSavedScan(entry.id)}
                       title="Delete saved scan"
-                      className="hidden rounded p-1 text-slate-400 hover:bg-slate-200 hover:text-red-600 group-hover:inline-flex"
+                      className="hidden rounded p-1 text-zinc-400 hover:bg-zinc-300/70 hover:text-red-700 group-hover:inline-flex"
                     >
                       <Trash2 className="h-3 w-3" />
                     </button>
@@ -387,16 +450,16 @@ export function App() {
           ) : null}
 
           {recentScans.length > 0 ? (
-            <div className="mt-4 border-t border-slate-100 pt-3">
-              <div className="flex items-center gap-1.5 px-2 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                <Clock className="h-3 w-3" />
+            <div className="mt-4 border-t border-zinc-200/80 pt-3">
+              <div className="flex items-center gap-1.5 px-2 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+                <Clock className="h-3 w-3 text-zinc-400" />
                 Recent Targets
               </div>
               <div className="space-y-0.5">
                 {recentScans.map((entry) => (
                   <div
                     key={entry.id}
-                    className="group flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs text-slate-600 hover:bg-slate-100"
+                    className="group flex items-center gap-1 rounded-md px-2 py-1.5 text-xs text-zinc-600 hover:bg-zinc-200/60"
                   >
                     <button
                       type="button"
@@ -408,10 +471,10 @@ export function App() {
                       title={entry.label}
                       className="min-w-0 flex-1 text-left"
                     >
-                      <div className="truncate font-mono text-[11px] font-medium text-slate-800">
+                      <div className="truncate font-mono text-[11px] font-medium text-zinc-800">
                         {entry.label}
                       </div>
-                      <div className="text-[10px] capitalize text-slate-400">
+                      <div className="text-[10px] capitalize text-zinc-500">
                         {entry.request.kind}
                         {entry.request.stage ? ` · ${entry.request.stage}` : ''}
                       </div>
@@ -420,7 +483,7 @@ export function App() {
                       type="button"
                       onClick={() => setRecentScans(removeRecentScan(entry.id))}
                       title="Remove from recent"
-                      className="hidden rounded p-1 text-slate-400 hover:bg-slate-200 hover:text-red-600 group-hover:inline-flex"
+                      className="hidden rounded p-1 text-zinc-400 hover:bg-zinc-300/70 hover:text-red-700 group-hover:inline-flex"
                     >
                       <Trash2 className="h-3 w-3" />
                     </button>
@@ -431,58 +494,97 @@ export function App() {
           ) : null}
         </nav>
 
-        <div className="border-t border-slate-200 px-4 py-2.5 text-[11px] text-slate-500">
-          <div className="flex items-center gap-1.5">
+        <div className="border-t border-zinc-200 px-4 py-2.5 text-[11px] text-zinc-500">
+          <div className="flex items-center gap-2">
             <span
-              className={`h-2 w-2 rounded-full ${
-                healthQuery.isError ? 'bg-red-500' : health ? 'bg-emerald-500' : 'bg-amber-400'
+              className={`h-1.5 w-1.5 rounded-full ${
+                healthQuery.isError ? 'bg-red-600' : health ? 'bg-emerald-600' : 'bg-amber-500'
               }`}
             />
-            <span>{healthQuery.isError ? 'API unreachable' : health ? 'Backend connected' : 'Connecting...'}</span>
+            <span>{healthQuery.isError ? 'API unreachable' : health ? 'Connected' : 'Connecting...'}</span>
           </div>
         </div>
       </aside>
 
       {/* Main Content Column */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex items-center justify-between border-b border-slate-200 bg-white px-6 py-3">
-          <div>
-            <h1 className="text-sm font-semibold text-slate-900">
-              {view.kind === 'new'
-                ? 'Start a New Vulnerability Scan'
+        <header className="flex h-12 shrink-0 items-center justify-between border-b border-zinc-200 bg-white px-6">
+          <h1 className="text-xs font-semibold tracking-tight text-zinc-900">
+            {guideOpen
+              ? 'Guide'
+              : view.kind === 'new'
+                ? 'New Scan'
                 : view.kind === 'inspection'
-                  ? 'Helm Stack Readiness Inspection'
-                  : 'Scan Details'}
-            </h1>
-            <p className="text-xs text-slate-500">
-              {view.kind === 'new'
-                ? 'Pick a target type, enter its path or reference, and run a scan.'
-                : view.kind === 'inspection'
-                  ? 'Preview image pull readiness, fill detected Helm placeholders, and start scanning.'
-                  : 'Live progress, quality gate verdict, findings, components, and exportable reports.'}
-            </p>
-          </div>
+                  ? 'Stack Readiness Inspection'
+                  : 'Scan Report'}
+          </h1>
 
-          <button
-            type="button"
-            onClick={() => setDocsOpen((o) => !o)}
-            className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
-              docsOpen
-                ? 'border-indigo-200 bg-indigo-50 text-indigo-700'
-                : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
-            }`}
-          >
-            <BookOpen className="h-3.5 w-3.5" />
-            {docsOpen ? 'Hide Guide' : 'Show Guide'}
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setCredentialsOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-md border border-zinc-200 bg-white px-2.5 py-1 text-xs font-medium text-zinc-600 transition hover:border-zinc-300 hover:text-zinc-900"
+            >
+              <KeyRound className="h-3.5 w-3.5" />
+              Credentials
+            </button>
+
+            <button
+              type="button"
+              onClick={toggleGuide}
+              className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition ${
+                guideOpen
+                  ? 'border-zinc-900 bg-zinc-900 text-white'
+                  : 'border-zinc-200 bg-white text-zinc-600 hover:border-zinc-300 hover:text-zinc-900'
+              }`}
+            >
+              <BookOpen className="h-3.5 w-3.5" />
+              Guide
+            </button>
+
+            {oidcEnabled && user ? (
+              <div className="flex items-center gap-1.5 border-l border-zinc-200 pl-2">
+                <span className="inline-flex items-center gap-1 text-xs text-zinc-600">
+                  <User className="h-3.5 w-3.5 text-zinc-400" />
+                  {user.username}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => void logout()}
+                  title="Sign out"
+                  className="rounded p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-900"
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            ) : null}
+          </div>
         </header>
 
-        <main className="flex-1 overflow-y-auto p-6">
+        <main className="flex-1 overflow-y-auto px-6 py-7">
           <div className="mx-auto max-w-5xl">
-            {view.kind === 'new' ? (
+            {guideOpen ? (
+              <GuidePage
+                activeTopicId={activeDocTopic}
+                backLabel={
+                  view.kind === 'scan'
+                    ? view.plan
+                      ? 'Back to Fix Plan'
+                      : 'Back to Scan Report'
+                    : view.kind === 'inspection'
+                      ? 'Back to Inspection'
+                      : 'Back to New Scan'
+                }
+                onSelectTopic={selectGuideTopic}
+                onBack={closeGuide}
+              />
+            ) : null}
+
+            {!guideOpen && view.kind === 'new' ? (
               <ScanForm
                 initialRequest={draftRequest}
                 workspaceRoot={health?.workspace_root}
+                disableLocalFs={Boolean(health?.disable_local_fs)}
                 isSubmitting={createScanMutation.isPending}
                 isInspecting={inspectStackMutation.isPending}
                 serverError={formError}
@@ -493,7 +595,7 @@ export function App() {
               />
             ) : null}
 
-            {view.kind === 'inspection' ? (
+            {!guideOpen && view.kind === 'inspection' ? (
               <InspectionView
                 inspection={view.data}
                 request={view.request}
@@ -508,10 +610,10 @@ export function App() {
               />
             ) : null}
 
-            {view.kind === 'scan' ? (
+            {!guideOpen && view.kind === 'scan' ? (
               scanDetailQuery.isLoading ? (
-                <div className="flex items-center justify-center gap-2 py-20 text-sm text-slate-500">
-                  <Loader2 className="h-5 w-5 animate-spin text-indigo-600" />
+                <div className="flex items-center justify-center gap-2 py-20 text-xs text-zinc-500">
+                  <Loader2 className="h-4 w-4 animate-spin text-zinc-900" />
                   Loading scan...
                 </div>
               ) : activeScan ? (
@@ -539,7 +641,7 @@ export function App() {
                   onOpenHelp={openHelp}
                 />
               ) : (
-                <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
+                <div className="rounded-lg border border-zinc-200 bg-white p-8 text-center text-xs text-zinc-500">
                   Scan not found.
                 </div>
               )
@@ -548,20 +650,18 @@ export function App() {
         </main>
       </div>
 
-      {/* Contextual Right Sidebar Documentation */}
-      <DocsSidebar
-        open={docsOpen}
-        activeTopicId={activeDocTopic}
-        onSelectTopic={(id) => setActiveDocTopic(id)}
-        onClose={() => setDocsOpen(false)}
-      />
-
       <SaveScanModal
         open={saveModalState.open}
         request={saveModalState.request}
         initialName={saveModalState.initialName}
         onSave={handleSaveNamedScan}
         onClose={() => setSaveModalState({ open: false, request: null })}
+      />
+
+      <CredentialsModal
+        open={credentialsOpen}
+        isAdmin={Boolean(user?.is_admin ?? !oidcEnabled)}
+        onClose={() => setCredentialsOpen(false)}
       />
     </div>
   );
@@ -580,40 +680,42 @@ function ScanHistoryItem({
 }) {
   return (
     <div
-      className={`group flex w-full items-start gap-1 rounded-lg px-2.5 py-2 transition ${
-        selected ? 'bg-indigo-50 text-indigo-950' : 'text-slate-700 hover:bg-slate-100'
+      className={`group flex w-full items-start gap-1 rounded-md border px-2 py-1.5 transition ${
+        selected
+          ? 'border-zinc-300 bg-white text-zinc-950 shadow-[0_1px_2px_rgba(0,0,0,0.04)]'
+          : 'border-transparent text-zinc-700 hover:bg-zinc-200/60'
       }`}
     >
       <button
         type="button"
         onClick={onSelect}
-        className="flex min-w-0 flex-1 items-start gap-2.5 text-left"
+        className="flex min-w-0 flex-1 items-start gap-2 text-left"
       >
         <div className="mt-0.5 shrink-0">
           {item.status === 'running' ? (
-            <Loader2 className="h-4 w-4 animate-spin text-indigo-600" />
+            <Loader2 className="h-3.5 w-3.5 animate-spin text-teal-700" />
           ) : item.status === 'needs_tags' || item.status === 'needs_values' ? (
-            <Tag className="h-4 w-4 text-amber-600" />
+            <Tag className="h-3.5 w-3.5 text-amber-600" />
           ) : item.status === 'failed' ? (
-            <XCircle className="h-4 w-4 text-red-600" />
+            <XCircle className="h-3.5 w-3.5 text-red-700" />
           ) : item.status === 'cancelled' ? (
-            <AlertTriangle className="h-4 w-4 text-slate-400" />
+            <AlertTriangle className="h-3.5 w-3.5 text-zinc-400" />
           ) : item.gate_failed ? (
-            <ShieldAlert className="h-4 w-4 text-red-600" />
+            <ShieldAlert className="h-3.5 w-3.5 text-red-700" />
           ) : (item.unchecked_count ?? 0) > 0 ? (
-            <AlertTriangle className="h-4 w-4 text-amber-500" />
+            <AlertTriangle className="h-3.5 w-3.5 text-amber-600" />
           ) : (
-            <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-700" />
           )}
         </div>
         <div className="min-w-0 flex-1">
-          <div className="truncate font-mono text-xs font-semibold">{item.target || item.id}</div>
-          <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-slate-500">
+          <div className="truncate font-mono text-[11px] font-medium">{item.target || item.id}</div>
+          <div className="mt-0.5 flex items-center gap-1 text-[10px] text-zinc-500 tabular-nums">
             <span className="capitalize">{item.kind}</span>
             {item.status === 'done' && item.findings_count !== null && item.findings_count !== undefined ? (
               <>
                 <span>·</span>
-                <span>{item.findings_count} finding(s)</span>
+                <span>{item.findings_count} finding{item.findings_count === 1 ? '' : 's'}</span>
               </>
             ) : (
               <>
@@ -633,9 +735,9 @@ function ScanHistoryItem({
             onDelete();
           }}
           title="Delete scan"
-          className="mt-0.5 hidden shrink-0 rounded p-1 text-slate-400 hover:bg-slate-200 hover:text-red-600 group-hover:inline-flex"
+          className="mt-0.5 hidden shrink-0 rounded p-1 text-zinc-400 hover:bg-zinc-200 hover:text-red-700 group-hover:inline-flex"
         >
-          <Trash2 className="h-3.5 w-3.5" />
+          <Trash2 className="h-3 w-3" />
         </button>
       ) : null}
     </div>

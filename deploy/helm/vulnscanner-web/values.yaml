@@ -1,0 +1,120 @@
+# Default values for vulnscanner-web.
+# This chart runs a single-replica backend backed by SQLite (WAL mode) on a ReadWriteOnce PVC
+# with Recreate rollout strategy, Keycloak OIDC authentication, and hybrid K8s + encrypted DB credentials.
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}
+
+backend:
+  image:
+    repository: ghcr.io/your-org/vulnscanner-web-backend
+    tag: "0.2.0"
+    pullPolicy: IfNotPresent
+  port: 8000
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      cpu: "2"
+      memory: 2Gi
+  env:
+    disableLocalFs: true
+    maxConcurrentScans: 4
+    maxSavedJobs: 200
+    logFormat: json
+    logLevel: INFO
+    corsOrigins: ""
+  # Optional extra environment variables
+  extraEnv: []
+
+frontend:
+  replicas: 2
+  image:
+    repository: ghcr.io/your-org/vulnscanner-web-frontend
+    tag: "0.2.0"
+    pullPolicy: IfNotPresent
+  port: 8080
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 250m
+      memory: 128Mi
+
+persistence:
+  enabled: true
+  existingClaim: ""
+  storageClassName: ""
+  accessModes:
+    - ReadWriteOnce
+  size: 10Gi
+  annotations: {}
+
+# Fernet master key used to encrypt UI-managed credentials stored in SQLite.
+# Leave both existingSecret and value empty to auto-generate and persist the key at /data/.master-key on the PVC.
+# In production, prefer existingSecret (managed by External Secrets Operator / Vault / SealedSecrets).
+masterKey:
+  existingSecret: ""
+  existingSecretKey: master-key
+  value: ""
+
+# Keycloak OIDC configuration (Frontend PKCE + Backend JWKS JWT verification)
+oidc:
+  enabled: true
+  issuerUrl: "https://keycloak.company.internal/realms/platform"
+  clientId: "vulnscanner-web"
+  # Optional: defaults to clientId if empty
+  audience: ""
+  # Optional: override JWKS URL if backend reaches Keycloak via internal cluster DNS
+  jwksUrl: ""
+  adminRole: "vulnscanner-admin"
+  requiredRole: ""
+
+# Optional pre-existing Kubernetes Secrets mounted read-only under /run/secrets/vulnscanner
+# for cluster-managed default credentials.
+clusterSecrets:
+  # Secret containing `config.json` (or `.dockerconfigjson` projected as `config.json`)
+  dockerConfigSecretName: ""
+  dockerConfigKey: ".dockerconfigjson"
+  # Secret containing `credentials` (git-credential-store format)
+  gitCredentialsSecretName: ""
+  # Secret containing SSH private key(s) (e.g. `id_ed25519`)
+  gitSshSecretName: ""
+  # Secret containing Helm `repositories.yaml`
+  helmRepositoriesSecretName: ""
+
+ingress:
+  enabled: true
+  className: nginx
+  annotations:
+    # Required for long-lived SSE scan progress streams
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-buffering: "off"
+  hosts:
+    - host: vulnscanner.company.internal
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+  #  - secretName: vulnscanner-tls
+  #    hosts:
+  #      - vulnscanner.company.internal
+
+networkPolicy:
+  enabled: false
+  ingressNamespaceSelector: {}
+
+podSecurityContext:
+  runAsNonRoot: true
+  fsGroup: 10001
+  seccompProfile:
+    type: RuntimeDefault

@@ -1,13 +1,16 @@
-"""Background scan jobs with cancellation and replayable progress event logs."""
+"""Background scan jobs with bounded concurrency, SQLite persistence, and replayable SSE event logs."""
 
 from __future__ import annotations
 
+import json
+import logging
 import secrets
 import threading
 from collections.abc import Callable, Iterator
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Protocol, Unpack
+from typing import Literal, Protocol, Unpack
 
 from vulnscanner import (
     Cancel,
@@ -21,13 +24,18 @@ from vulnscanner import (
     Severity,
     StackOptions,
     plan,
+    reports,
 )
 
+from .db import Database
 from .git_clone import clone_repository, resolve_subpath
 from .validation import ScanRequest
 
+logger = logging.getLogger("vulnscanner_api.jobs")
+
 MAX_EVENTS = 5000
-MAX_DONE = 50
+MAX_DONE = 200
+REPORT_FORMATS: tuple[str, ...] = ("json", "markdown", "sarif", "cyclonedx")
 
 
 class ScannerLike(Protocol):
@@ -80,9 +88,18 @@ class Fix:
 
 
 class Job:
-    def __init__(self, job_id: str, request: ScanRequest) -> None:
+    def __init__(
+        self,
+        job_id: str,
+        request: ScanRequest,
+        *,
+        created_by: str = "anonymous",
+        on_emit: Callable[[Job, Entry], None] | None = None,
+    ) -> None:
         self.id = job_id
         self.request = request
+        self.created_by = created_by
+        self._on_emit = on_emit
         self.cancel = Cancel()
         self._cond = threading.Condition()
         self._events: list[Entry] = []
@@ -91,13 +108,17 @@ class Job:
         self._fix: Fix | None = None
 
     def emit(self, event: Event) -> None:
+        entry: Entry | None = None
         with self._cond:
             if self._outcome is not None:
                 return
-            self._events.append(Entry(self._next, event))
+            entry = Entry(self._next, event)
+            self._events.append(entry)
             self._next += 1
             del self._events[:-MAX_EVENTS]
             self._cond.notify_all()
+        if entry is not None and self._on_emit is not None:
+            self._on_emit(self, entry)
 
     def finish(self, outcome: Outcome) -> None:
         with self._cond:
@@ -167,23 +188,103 @@ def run_scan(
 
 
 class Registry:
-    """In-memory job registry; finished jobs beyond MAX_DONE are evicted oldest first."""
+    """Bounded worker pool + SQLite-backed job registry with live in-memory SSE tracking."""
 
-    def __init__(self, factory: ScannerFactory) -> None:
+    def __init__(
+        self,
+        factory: ScannerFactory,
+        *,
+        db: Database | None = None,
+        max_concurrent_scans: int = 3,
+        max_done: int = MAX_DONE,
+    ) -> None:
         self.factory = factory
+        self.db = db
+        self.max_done = max_done
         self.closing = threading.Event()
         self._lock = threading.Lock()
         self._jobs: list[Job] = []
+        self._scan_pool = ThreadPoolExecutor(max_workers=max(1, max_concurrent_scans), thread_name_prefix="scan")
+        plan_workers = max(1, min(2, max_concurrent_scans))
+        self._plan_pool = ThreadPoolExecutor(max_workers=plan_workers, thread_name_prefix="plan")
 
-    def start(self, req: ScanRequest) -> Job:
-        job = Job(secrets.token_hex(6), req)
+    def _persist_event(self, job: Job, entry: Entry) -> None:
+        if self.db is None:
+            return
+        try:
+            self.db.append_scan_event(
+                scan_id=job.id,
+                seq=entry.seq,
+                kind=entry.event.kind,
+                message=entry.event.message,
+                current=entry.event.current,
+                total=entry.event.total,
+            )
+        except Exception:
+            logger.exception("Failed to persist scan event scan_id=%s seq=%s", job.id, entry.seq)
+
+    def start(self, req: ScanRequest, *, created_by: str = "anonymous") -> Job:
+        job = Job(secrets.token_hex(6), req, created_by=created_by, on_emit=self._persist_event)
+        if self.db is not None:
+            self.db.insert_scan(
+                scan_id=job.id,
+                kind=req.kind,
+                target=req.target,
+                request_json=req.to_schema().model_dump_json(),
+                created_by=created_by,
+            )
         with self._lock:
             self._jobs.append(job)
             done = [j for j in self._jobs if j.done]
-            for old in done[: max(0, len(done) - MAX_DONE)]:
+            for old in done[: max(0, len(done) - self.max_done)]:
                 self._jobs.remove(old)
-        threading.Thread(target=self._work, args=(job,), name=f"scan-{job.id}", daemon=True).start()
+        self._scan_pool.submit(self._work, job)
         return job
+
+    def _persist_completion(self, job: Job, outcome: Outcome) -> None:
+        if self.db is None:
+            return
+        from .serializers import serialize_job_detail  # noqa: PLC0415
+
+        try:
+            detail = serialize_job_detail(job)
+            reports_map: dict[str, str] | None = None
+            findings_count: int | None = None
+            unchecked_count: int | None = None
+            gate_failed: bool | None = None
+            if outcome.result is not None:
+                raw_summary = outcome.result.summary(outcome.fail_on, outcome.fail_on_unchecked)
+                findings_count = int(raw_summary["findings"])
+                unchecked_count = len(raw_summary["unchecked"])
+                gate_failed = bool(raw_summary["failed"])
+                reports_map = {}
+                for fmt in REPORT_FORMATS:
+                    try:
+                        reports_map[fmt] = reports.render(
+                            outcome.result, fmt, outcome.fail_on, outcome.fail_on_unchecked
+                        )
+                    except Exception:
+                        logger.exception("Failed to pre-render %s report for scan_id=%s", fmt, job.id)
+
+            self.db.update_scan_completion(
+                scan_id=job.id,
+                status=detail.status,
+                result_json=detail.result.model_dump_json() if detail.result is not None else None,
+                missing_tags_json=json.dumps([t.model_dump() for t in detail.missing_tags]),
+                missing_placeholders_json=json.dumps([p.model_dump() for p in detail.missing_placeholders]),
+                helm_chart_ref=detail.helm_chart_ref,
+                error=detail.error,
+                error_hint=detail.error_hint,
+                fail_on=outcome.fail_on.name.lower() if outcome.fail_on is not None else None,
+                fail_on_unchecked=outcome.fail_on_unchecked,
+                findings_count=findings_count,
+                unchecked_count=unchecked_count,
+                gate_failed=gate_failed,
+                reports_map=reports_map,
+            )
+            self.db.prune_old_scans(self.max_done)
+        except Exception:
+            logger.exception("Failed to persist scan completion for scan_id=%s", job.id)
 
     def _work(self, job: Job) -> None:
         fail_on, fail_unchecked = None, False
@@ -205,9 +306,13 @@ class Registry:
                 config = req.load_config()
                 fail_on, fail_unchecked = req.gates(config)
                 result = run_scan(self.factory(config, job.emit, job.cancel), req)
-            job.finish(Outcome(result=result, fail_on=fail_on, fail_on_unchecked=fail_unchecked))
+            outcome = Outcome(result=result, fail_on=fail_on, fail_on_unchecked=fail_unchecked)
+            job.finish(outcome)
+            self._persist_completion(job, outcome)
         except Exception as e:
-            job.finish(Outcome(error=e, fail_on=fail_on, fail_on_unchecked=fail_unchecked))
+            outcome = Outcome(error=e, fail_on=fail_on, fail_on_unchecked=fail_unchecked)
+            job.finish(outcome)
+            self._persist_completion(job, outcome)
 
     def inspect(self, req: ScanRequest) -> Inspection:
         events: list[Event] = []
@@ -250,35 +355,61 @@ class Registry:
             return current
         fix = Fix(Cancel())
         if job.set_fix(fix, current):
-            threading.Thread(
-                target=self._plan,
-                args=(job, out.result, fix),
-                name=f"plan-{job.id}",
-                daemon=True,
-            ).start()
+            if self.db is not None:
+                self.db.upsert_fix_plan(scan_id=job.id, status="running")
+            self._plan_pool.submit(self._plan, job, out.result, fix)
         return job.fix
 
     def _plan(self, job: Job, result: Result, fix: Fix) -> None:
+        from .serializers import render_fix_plan_download, serialize_fix_plan  # noqa: PLC0415
+
         try:
             scanner = self.factory(job.request.load_config(), lambda _e: None, fix.cancel)
-            job.set_fix(Fix(fix.cancel, plan=scanner.plan(result)), fix)
+            done_fix = Fix(fix.cancel, plan=scanner.plan(result))
+            job.set_fix(done_fix, fix)
+            if self.db is not None and done_fix.plan is not None:
+                resp = serialize_fix_plan(job, done_fix)
+                plan_formats: tuple[Literal["markdown", "json", "renovate"], ...] = ("markdown", "json", "renovate")
+                downloads: dict[str, str] = {
+                    fmt: render_fix_plan_download(done_fix.plan, fmt)
+                    for fmt in plan_formats
+                }
+                self.db.upsert_fix_plan(
+                    scan_id=job.id,
+                    status=resp.status,
+                    plan_json=resp.plan.model_dump_json() if resp.plan is not None else None,
+                    downloads=downloads,
+                )
         except Exception as e:
-            job.set_fix(Fix(fix.cancel, error=e), fix)
+            err_fix = Fix(fix.cancel, error=e)
+            job.set_fix(err_fix, fix)
+            if self.db is not None:
+                resp = serialize_fix_plan(job, err_fix)
+                self.db.upsert_fix_plan(
+                    scan_id=job.id,
+                    status=resp.status,
+                    error=resp.error,
+                    error_hint=resp.error_hint,
+                )
 
     def get(self, job_id: str) -> Job | None:
         with self._lock:
             return next((j for j in self._jobs if j.id == job_id), None)
 
     def delete(self, job_id: str) -> bool:
+        removed_mem = False
+        job: Job | None = None
         with self._lock:
             job = next((j for j in self._jobs if j.id == job_id), None)
-            if job is None:
-                return False
-            self._jobs.remove(job)
-        job.cancel.cancel()
-        if (fix := job.fix) is not None:
-            fix.cancel.cancel()
-        return True
+            if job is not None:
+                self._jobs.remove(job)
+                removed_mem = True
+        if job is not None:
+            job.cancel.cancel()
+            if (fix := job.fix) is not None:
+                fix.cancel.cancel()
+        removed_db = self.db.delete_scan(job_id) if self.db is not None else False
+        return removed_mem or removed_db
 
     def jobs(self) -> list[Job]:
         with self._lock:
@@ -290,3 +421,5 @@ class Registry:
             j.cancel.cancel()
             if (fix := j.fix) is not None:
                 fix.cancel.cancel()
+        self._scan_pool.shutdown(wait=False, cancel_futures=True)
+        self._plan_pool.shutdown(wait=False, cancel_futures=True)

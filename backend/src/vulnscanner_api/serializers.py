@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import cast
+from typing import Any, cast
 
 from vulnscanner import (
     ChartInfo,
@@ -33,10 +33,12 @@ from vulnscanner import (
     reports,
 )
 
+from .credentials import CredentialRecord
 from .jobs import Entry, Fix, Job
 from .models import (
     ChartInfoSchema,
     ComponentSchema,
+    CredentialSummaryResponse,
     EventKind,
     FindingSchema,
     FixNotPlannedSchema,
@@ -56,7 +58,10 @@ from .models import (
     MissingTagSchema,
     PlaceholderSchema,
     ProgressEventSchema,
+    SavedScanResponse,
+    ScanCreateRequest,
     ScanDetailResponse,
+    ScanKind,
     ScanResultSchema,
     ScanStatus,
     ScanSummaryItem,
@@ -477,3 +482,93 @@ def render_fix_plan_download(p: plan.Plan, kind: FixPlanDownloadFormat) -> str:
     if kind == "renovate":
         return json.dumps(renovate.fix_config(p), indent=2) + "\n"
     return reports.plan.render(p, kind)
+
+
+def deserialize_scan_summary(row: dict[str, Any]) -> ScanSummaryItem:
+    gate_raw = row.get("gate_failed")
+    return ScanSummaryItem(
+        id=str(row["id"]),
+        kind=cast(ScanKind, row["kind"]),
+        target=str(row["target"]),
+        status=cast(ScanStatus, row["status"]),
+        findings_count=row.get("findings_count"),
+        unchecked_count=row.get("unchecked_count"),
+        gate_failed=None if gate_raw is None else bool(gate_raw),
+    )
+
+
+def deserialize_scan_detail(row: dict[str, Any], event_rows: list[dict[str, Any]]) -> ScanDetailResponse:
+    req_schema = ScanCreateRequest.model_validate_json(str(row["request_json"]))
+    result_raw = row.get("result_json")
+    result = ScanResultSchema.model_validate_json(str(result_raw)) if result_raw else None
+    missing_tags = [
+        MissingTagSchema.model_validate(item) for item in json.loads(str(row.get("missing_tags_json") or "[]"))
+    ]
+    missing_placeholders = [
+        PlaceholderSchema.model_validate(item)
+        for item in json.loads(str(row.get("missing_placeholders_json") or "[]"))
+    ]
+    events = [
+        ProgressEventSchema(
+            seq=int(ev["seq"]),
+            kind=cast(EventKind, ev["kind"] if ev["kind"] in ("phase", "step", "warning") else "step"),
+            message=str(ev["message"]),
+            current=int(ev["current"] or 0),
+            total=int(ev["total"] or 0),
+        )
+        for ev in event_rows
+    ]
+    return ScanDetailResponse(
+        id=str(row["id"]),
+        status=cast(ScanStatus, row["status"]),
+        target=str(row["target"]),
+        request=req_schema,
+        events=events,
+        result=result,
+        missing_tags=missing_tags,
+        missing_placeholders=missing_placeholders,
+        helm_chart_ref=bool(row.get("helm_chart_ref")),
+        error=row.get("error"),
+        error_hint=row.get("error_hint"),
+    )
+
+
+def deserialize_fix_plan(scan_row: dict[str, Any], plan_row: dict[str, Any]) -> FixPlanResponse:
+    plan_raw = plan_row.get("plan_json")
+    plan_data = FixPlanDataSchema.model_validate_json(str(plan_raw)) if plan_raw else None
+    return FixPlanResponse(
+        scan_id=str(plan_row["scan_id"]),
+        target=str(scan_row["target"]),
+        status=cast(FixPlanStatus, plan_row["status"]),
+        plan=plan_data,
+        error=plan_row.get("error"),
+        error_hint=plan_row.get("error_hint"),
+    )
+
+
+def deserialize_saved_scan(row: dict[str, Any]) -> SavedScanResponse:
+    return SavedScanResponse(
+        id=str(row["id"]),
+        name=str(row["name"]),
+        kind=cast(ScanKind, row["kind"]),
+        request=ScanCreateRequest.model_validate_json(str(row["request_json"])),
+        created_by=str(row.get("created_by") or "anonymous"),
+        shared=bool(row.get("shared", 1)),
+        created_at=str(row.get("created_at") or ""),
+        updated_at=str(row.get("updated_at") or ""),
+    )
+
+
+def serialize_credential(rec: CredentialRecord) -> CredentialSummaryResponse:
+    return CredentialSummaryResponse(
+        id=rec.id,
+        name=rec.name,
+        kind=rec.kind,
+        host=rec.host,
+        username=rec.username,
+        source=rec.source,
+        extra=dict(rec.extra),
+        created_by=rec.created_by,
+        created_at=rec.created_at,
+        updated_at=rec.updated_at,
+    )
