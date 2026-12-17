@@ -11,8 +11,8 @@ SeverityFilter = Literal["", "low", "medium", "high", "critical"]
 SeverityName = Literal["CRITICAL", "HIGH", "MEDIUM", "LOW", "UNKNOWN"]
 ScanStatus = Literal["running", "done", "failed", "needs_tags", "needs_values", "cancelled"]
 FixPlanStatus = Literal["running", "done", "failed", "cancelled"]
-FixPlanDownloadFormat = Literal["markdown", "json", "renovate"]
-ReportFormat = Literal["json", "markdown", "sarif", "cyclonedx"]
+FixPlanDownloadFormat = Literal["markdown", "json", "renovate", "fixer"]
+ReportFormat = Literal["json", "markdown", "sarif", "cyclonedx", "fixer"]
 EventKind = Literal["phase", "step", "warning"]
 CredentialKindLiteral = Literal["git_https", "git_ssh", "docker_registry", "helm_repo"]
 CredentialSourceLiteral = Literal["db", "cluster"]
@@ -357,7 +357,7 @@ class ScanSummaryItem(BaseModel):
 
 
 def _default_report_formats() -> list[ReportFormat]:
-    return ["json", "markdown", "sarif", "cyclonedx"]
+    return ["json", "markdown", "sarif", "cyclonedx", "fixer"]
 
 
 class ScanDetailResponse(BaseModel):
@@ -459,7 +459,7 @@ class FixPlanDataSchema(BaseModel):
 
 
 def _default_fix_plan_formats() -> list[FixPlanDownloadFormat]:
-    return ["renovate", "markdown", "json"]
+    return ["renovate", "markdown", "json", "fixer"]
 
 
 class FixPlanResponse(BaseModel):

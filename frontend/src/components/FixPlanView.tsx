@@ -22,6 +22,7 @@ import type {
   FixNotPlannedSchema,
   FixPlanResponse,
   FixStepSchema,
+  ScanDetailResponse,
   VulnerabilitySchema,
 } from '../api/generated/model';
 import {
@@ -36,9 +37,22 @@ import { HelpTrigger } from './HelpTrigger';
 
 interface FixPlanViewProps {
   scanId: string;
+  scan?: ScanDetailResponse;
   findings?: FindingSchema[];
   onBack: () => void;
   onOpenHelp: (topicId: string) => void;
+}
+
+const VULNFIXER_URL: string =
+  (import.meta.env.VITE_VULNFIXER_URL as string | undefined) || 'http://127.0.0.1:5174';
+
+function encodeHandoffBase64(payload: unknown): string {
+  const bytes = new TextEncoder().encode(JSON.stringify(payload));
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += 1) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
 const SEVERITY_BADGE: Record<FixStepSchema['severity'], string> = {
@@ -100,7 +114,7 @@ function formatImageSource(src: string): string {
   return src;
 }
 
-export function FixPlanView({ scanId, findings = [], onBack, onOpenHelp }: FixPlanViewProps) {
+export function FixPlanView({ scanId, scan, findings = [], onBack, onOpenHelp }: FixPlanViewProps) {
   const queryClient = useQueryClient();
   const autoStartedRef = useRef<string | null>(null);
   const [activeTab, setActiveTab] = useState<PlanTab>(() => {
@@ -183,6 +197,37 @@ export function FixPlanView({ scanId, findings = [], onBack, onOpenHelp }: FixPl
     cancelPlanMutation.mutate({ scanId });
   };
 
+  const handleOpenInFixer = () => {
+    if (!planResp?.plan) return;
+    const basePayload = {
+      name: scan?.target || `scan-${scanId}`,
+      repo_url: scan?.request.git_url || '',
+      git_ref: scan?.request.git_ref || '',
+      local_path: scan?.request.path || '',
+      scan_result: scan?.result
+        ? {
+            root: scan.result.root,
+            summary: scan.result.summary,
+            findings: scan.result.findings,
+          }
+        : undefined,
+      fix_plan: planResp.plan,
+    };
+    let encoded = encodeHandoffBase64(basePayload);
+    if (encoded.length > 30_000 && basePayload.scan_result) {
+      encoded = encodeHandoffBase64({
+        ...basePayload,
+        scan_result: {
+          root: basePayload.scan_result.root,
+          summary: basePayload.scan_result.summary,
+          findings: [],
+        },
+      });
+    }
+    const baseUrl = VULNFIXER_URL.replace(/\/+$/, '');
+    window.open(`${baseUrl}/#handoff=${encoded}`, '_blank', 'noopener,noreferrer');
+  };
+
   const isInitialLoading =
     (planQuery.isLoading || createPlanMutation.isPending) && !planResp;
 
@@ -208,6 +253,28 @@ export function FixPlanView({ scanId, findings = [], onBack, onOpenHelp }: FixPl
 
         {planResp?.status === 'done' && planResp.plan ? (
           <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={handleOpenInFixer}
+              className="inline-flex items-center gap-1.5 rounded-md bg-teal-700 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-teal-800"
+            >
+              <ExternalLink className="h-3.5 w-3.5" />
+              Fix in VulnerabilityFixer
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                void downloadAuthenticatedFile(
+                  `/api/scans/${encodeURIComponent(scanId)}/plan/download/fixer`,
+                  `vulnscanner-fixer-${scanId}.json`,
+                )
+              }
+              title="Download unified Fixer Artifact JSON (deterministic upgrades, transitive deps, Docker images, and last-resort major upgrades)"
+              className="inline-flex items-center gap-1.5 rounded-md border border-teal-200 bg-teal-50 px-3 py-1.5 text-xs font-medium text-teal-800 transition hover:bg-teal-100"
+            >
+              <Download className="h-3.5 w-3.5 text-teal-700" />
+              Fixer Artifact
+            </button>
             <button
               type="button"
               onClick={() =>

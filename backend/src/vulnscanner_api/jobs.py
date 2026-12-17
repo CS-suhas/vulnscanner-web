@@ -35,7 +35,7 @@ logger = logging.getLogger("vulnscanner_api.jobs")
 
 MAX_EVENTS = 5000
 MAX_DONE = 200
-REPORT_FORMATS: tuple[str, ...] = ("json", "markdown", "sarif", "cyclonedx")
+REPORT_FORMATS: tuple[str, ...] = ("json", "markdown", "sarif", "cyclonedx", "fixer")
 
 
 class ScannerLike(Protocol):
@@ -361,6 +361,8 @@ class Registry:
         return job.fix
 
     def _plan(self, job: Job, result: Result, fix: Fix) -> None:
+        from vulnscanner import reports  # noqa: PLC0415
+
         from .serializers import render_fix_plan_download, serialize_fix_plan  # noqa: PLC0415
 
         try:
@@ -374,6 +376,22 @@ class Registry:
                     fmt: render_fix_plan_download(done_fix.plan, fmt)
                     for fmt in plan_formats
                 }
+                req = job.request.to_schema()
+                out = job.outcome
+                downloads["fixer"] = reports.fixer.render(
+                    result,
+                    done_fix.plan,
+                    target={
+                        "scan_id": job.id,
+                        "kind": req.kind,
+                        "repo_url": req.git_url,
+                        "git_ref": req.git_ref,
+                        "local_path": req.path,
+                        "image_ref": req.ref,
+                    },
+                    fail_on=out.fail_on if out is not None else None,
+                    fail_on_unchecked=out.fail_on_unchecked if out is not None else False,
+                )
                 self.db.upsert_fix_plan(
                     scan_id=job.id,
                     status=resp.status,

@@ -184,6 +184,7 @@ export function ScanDetailView({
         showFixPlan ? (
           <FixPlanView
             scanId={scan.id}
+            scan={scan}
             findings={scan.result?.findings ?? []}
             onBack={() => onToggleFixPlan(false)}
             onOpenHelp={onOpenHelp}

@@ -85,11 +85,13 @@ CONTENT_TYPES: dict[str, tuple[str, str]] = {
     "markdown": ("text/markdown; charset=utf-8", "md"),
     "sarif": ("application/sarif+json", "sarif"),
     "cyclonedx": ("application/vnd.cyclonedx+json", "cdx.json"),
+    "fixer": ("application/json", "fixer.json"),
 }
 PLAN_CONTENT_TYPES: dict[FixPlanDownloadFormat, tuple[str, str]] = {
     "markdown": ("text/markdown; charset=utf-8", "vulnscanner-plan-{id}.md"),
     "json": ("application/json", "vulnscanner-plan-{id}.json"),
     "renovate": ("application/json", "renovate.json"),
+    "fixer": ("application/json", "vulnscanner-fixer-{id}.json"),
 }
 
 
@@ -634,6 +636,38 @@ def _register_fs_routes(app: FastAPI, ctx: AppContext) -> None:
         return _list_directory(target, ws_root, include_files)
 
 
+def _render_plan_from_job(job: Job, scan_id: str, fmt: FixPlanDownloadFormat) -> str:
+    fix = job.fix
+    if fix is None or fix.plan is None:
+        raise HTTPException(status_code=409, detail="This scan has no completed fix plan yet.")
+    if fmt == "fixer":
+        from vulnscanner import reports  # noqa: PLC0415
+
+        out = job.outcome
+        if out is None or out.result is None:
+            raise HTTPException(status_code=409, detail="This scan has no completed result yet.")
+        req = job.request.to_schema()
+        return reports.fixer.render(
+            out.result,
+            fix.plan,
+            target={
+                "scan_id": scan_id,
+                "kind": req.kind,
+                "repo_url": req.git_url,
+                "git_ref": req.git_ref,
+                "local_path": req.path,
+                "image_ref": req.ref,
+            },
+            fail_on=out.fail_on,
+            fail_on_unchecked=out.fail_on_unchecked,
+        )
+    return render_fix_plan_download(fix.plan, fmt)
+
+
+def _render_plan_from_db(ctx: AppContext, scan_id: str, fmt: FixPlanDownloadFormat) -> str | None:
+    return ctx.db.get_fix_plan_download(scan_id, fmt)
+
+
 def _register_plan_routes(app: FastAPI, ctx: AppContext) -> None:
     def get_job_or_404(scan_id: str) -> Job:
         job = ctx.registry.get(scan_id)
@@ -718,10 +752,7 @@ def _register_plan_routes(app: FastAPI, ctx: AppContext) -> None:
         filename = filename_tpl.format(id=scan_id)
         job = ctx.registry.get(scan_id)
         if job is not None:
-            fix = job.fix
-            if fix is None or fix.plan is None:
-                raise HTTPException(status_code=409, detail="This scan has no completed fix plan yet.")
-            body = render_fix_plan_download(fix.plan, fmt)
+            body = _render_plan_from_job(job, scan_id, fmt)
             return Response(
                 content=body.encode("utf-8"),
                 media_type=ctype,
@@ -729,7 +760,7 @@ def _register_plan_routes(app: FastAPI, ctx: AppContext) -> None:
             )
         if ctx.db.get_scan(scan_id) is None:
             raise HTTPException(status_code=404, detail="Scan not found or expired.")
-        cached = ctx.db.get_fix_plan_download(scan_id, fmt)
+        cached = _render_plan_from_db(ctx, scan_id, fmt)
         if cached is None:
             raise HTTPException(status_code=409, detail="This scan has no completed fix plan yet.")
         return Response(

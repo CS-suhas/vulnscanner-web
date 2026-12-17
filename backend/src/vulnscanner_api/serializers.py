@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Any, cast
+from typing import Any, Literal, cast
 
 from vulnscanner import (
     ChartInfo,
@@ -43,7 +43,6 @@ from .models import (
     FindingSchema,
     FixNotPlannedSchema,
     FixPlanDataSchema,
-    FixPlanDownloadFormat,
     FixPlanResponse,
     FixPlanStatus,
     FixPlanSummarySchema,
@@ -478,7 +477,7 @@ def serialize_fix_plan(job: Job, fix: Fix) -> FixPlanResponse:
     )
 
 
-def render_fix_plan_download(p: plan.Plan, kind: FixPlanDownloadFormat) -> str:
+def render_fix_plan_download(p: plan.Plan, kind: Literal["markdown", "json", "renovate"]) -> str:
     if kind == "renovate":
         return json.dumps(renovate.fix_config(p), indent=2) + "\n"
     return reports.plan.render(p, kind)
