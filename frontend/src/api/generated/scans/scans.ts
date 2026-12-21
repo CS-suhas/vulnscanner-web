@@ -790,7 +790,7 @@ export type downloadScanReportResponseError = (downloadScanReportResponse404 | d
 export type downloadScanReportResponse = (downloadScanReportResponseSuccess | downloadScanReportResponseError)
 
 export const getDownloadScanReportUrl = (scanId: string,
-    fmt: 'json' | 'markdown' | 'sarif' | 'cyclonedx',) => {
+    fmt: 'json' | 'markdown' | 'sarif' | 'cyclonedx' | 'fixer',) => {
 
 
   
@@ -799,7 +799,7 @@ export const getDownloadScanReportUrl = (scanId: string,
 }
 
 export const downloadScanReport = async (scanId: string,
-    fmt: 'json' | 'markdown' | 'sarif' | 'cyclonedx', options?: RequestInit): Promise<downloadScanReportResponse> => {
+    fmt: 'json' | 'markdown' | 'sarif' | 'cyclonedx' | 'fixer', options?: RequestInit): Promise<downloadScanReportResponse> => {
   
   return apiFetch<downloadScanReportResponse>(getDownloadScanReportUrl(scanId,fmt),
   {      
@@ -815,7 +815,7 @@ export const downloadScanReport = async (scanId: string,
 
 
 export const getDownloadScanReportQueryKey = (scanId?: string,
-    fmt?: 'json' | 'markdown' | 'sarif' | 'cyclonedx',) => {
+    fmt?: 'json' | 'markdown' | 'sarif' | 'cyclonedx' | 'fixer',) => {
     return [
     `/api/scans/${scanId}/report/${fmt}`
     ] as const;
@@ -823,7 +823,7 @@ export const getDownloadScanReportQueryKey = (scanId?: string,
 
     
 export const getDownloadScanReportQueryOptions = <TData = Awaited<ReturnType<typeof downloadScanReport>>, TError = ApiErrorResponse | HTTPValidationError>(scanId: string,
-    fmt: 'json' | 'markdown' | 'sarif' | 'cyclonedx', options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadScanReport>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+    fmt: 'json' | 'markdown' | 'sarif' | 'cyclonedx' | 'fixer', options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadScanReport>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -847,7 +847,7 @@ export type DownloadScanReportQueryError = ApiErrorResponse | HTTPValidationErro
 
 export function useDownloadScanReport<TData = Awaited<ReturnType<typeof downloadScanReport>>, TError = ApiErrorResponse | HTTPValidationError>(
  scanId: string,
-    fmt: 'json' | 'markdown' | 'sarif' | 'cyclonedx', options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadScanReport>>, TError, TData>> & Pick<
+    fmt: 'json' | 'markdown' | 'sarif' | 'cyclonedx' | 'fixer', options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadScanReport>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof downloadScanReport>>,
           TError,
@@ -858,7 +858,7 @@ export function useDownloadScanReport<TData = Awaited<ReturnType<typeof download
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useDownloadScanReport<TData = Awaited<ReturnType<typeof downloadScanReport>>, TError = ApiErrorResponse | HTTPValidationError>(
  scanId: string,
-    fmt: 'json' | 'markdown' | 'sarif' | 'cyclonedx', options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadScanReport>>, TError, TData>> & Pick<
+    fmt: 'json' | 'markdown' | 'sarif' | 'cyclonedx' | 'fixer', options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadScanReport>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof downloadScanReport>>,
           TError,
@@ -869,7 +869,7 @@ export function useDownloadScanReport<TData = Awaited<ReturnType<typeof download
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useDownloadScanReport<TData = Awaited<ReturnType<typeof downloadScanReport>>, TError = ApiErrorResponse | HTTPValidationError>(
  scanId: string,
-    fmt: 'json' | 'markdown' | 'sarif' | 'cyclonedx', options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadScanReport>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+    fmt: 'json' | 'markdown' | 'sarif' | 'cyclonedx' | 'fixer', options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadScanReport>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
@@ -878,7 +878,7 @@ export function useDownloadScanReport<TData = Awaited<ReturnType<typeof download
 
 export function useDownloadScanReport<TData = Awaited<ReturnType<typeof downloadScanReport>>, TError = ApiErrorResponse | HTTPValidationError>(
  scanId: string,
-    fmt: 'json' | 'markdown' | 'sarif' | 'cyclonedx', options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadScanReport>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+    fmt: 'json' | 'markdown' | 'sarif' | 'cyclonedx' | 'fixer', options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadScanReport>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient 
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 

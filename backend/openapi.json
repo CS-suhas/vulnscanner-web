@@ -471,7 +471,8 @@
                 "json",
                 "markdown",
                 "sarif",
-                "cyclonedx"
+                "cyclonedx",
+                "fixer"
               ],
               "type": "string",
               "title": "Fmt"
@@ -956,7 +957,8 @@
               "enum": [
                 "markdown",
                 "json",
-                "renovate"
+                "renovate",
+                "fixer"
               ],
               "type": "string",
               "title": "Fmt"
@@ -1294,6 +1296,11 @@
             "type": "string",
             "title": "Admin Role",
             "default": "vulnscanner-admin"
+          },
+          "vulnfixer_url": {
+            "type": "string",
+            "title": "Vulnfixer Url",
+            "default": ""
           }
         },
         "type": "object",
@@ -1782,7 +1789,8 @@
               "enum": [
                 "markdown",
                 "json",
-                "renovate"
+                "renovate",
+                "fixer"
               ]
             },
             "type": "array",
@@ -2836,7 +2844,8 @@
                 "json",
                 "markdown",
                 "sarif",
-                "cyclonedx"
+                "cyclonedx",
+                "fixer"
               ]
             },
             "type": "array",

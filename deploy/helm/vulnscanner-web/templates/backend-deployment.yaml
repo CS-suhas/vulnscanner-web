@@ -73,6 +73,10 @@ spec:
             - name: CORS_ORIGINS
               value: {{ .Values.backend.env.corsOrigins | quote }}
             {{- end }}
+            {{- if .Values.backend.env.vulnfixerUrl }}
+            - name: VULNFIXER_URL
+              value: {{ .Values.backend.env.vulnfixerUrl | quote }}
+            {{- end }}
             - name: OIDC_ENABLED
               value: {{ .Values.oidc.enabled | quote }}
             {{- if .Values.oidc.enabled }}

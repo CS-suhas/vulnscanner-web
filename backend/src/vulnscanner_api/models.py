@@ -39,6 +39,7 @@ class AuthConfigResponse(BaseModel):
     client_id: str = ""
     disable_local_fs: bool = False
     admin_role: str = "vulnscanner-admin"
+    vulnfixer_url: str = ""
 
 
 class UserInfoResponse(BaseModel):

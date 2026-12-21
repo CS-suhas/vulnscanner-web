@@ -31,6 +31,7 @@ backend:
     logFormat: json
     logLevel: INFO
     corsOrigins: ""
+    vulnfixerUrl: ""
   # Optional extra environment variables
   extraEnv: []
 

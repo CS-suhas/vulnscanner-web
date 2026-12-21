@@ -231,6 +231,7 @@ def _register_routes(app: FastAPI, ctx: AppContext) -> None:
             client_id=ctx.settings.oidc_client_id,
             disable_local_fs=ctx.settings.disable_local_fs,
             admin_role=ctx.settings.oidc_admin_role,
+            vulnfixer_url=ctx.settings.vulnfixer_url,
         )
 
     @app.get("/api/auth/me", response_model=UserInfoResponse, operation_id="getCurrentUser", tags=["auth"])

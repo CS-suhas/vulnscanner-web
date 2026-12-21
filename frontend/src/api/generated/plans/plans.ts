@@ -387,7 +387,7 @@ export type downloadScanPlanResponseError = (downloadScanPlanResponse404 | downl
 export type downloadScanPlanResponse = (downloadScanPlanResponseSuccess | downloadScanPlanResponseError)
 
 export const getDownloadScanPlanUrl = (scanId: string,
-    fmt: 'markdown' | 'json' | 'renovate',) => {
+    fmt: 'markdown' | 'json' | 'renovate' | 'fixer',) => {
 
 
   
@@ -396,7 +396,7 @@ export const getDownloadScanPlanUrl = (scanId: string,
 }
 
 export const downloadScanPlan = async (scanId: string,
-    fmt: 'markdown' | 'json' | 'renovate', options?: RequestInit): Promise<downloadScanPlanResponse> => {
+    fmt: 'markdown' | 'json' | 'renovate' | 'fixer', options?: RequestInit): Promise<downloadScanPlanResponse> => {
   
   return apiFetch<downloadScanPlanResponse>(getDownloadScanPlanUrl(scanId,fmt),
   {      
@@ -412,7 +412,7 @@ export const downloadScanPlan = async (scanId: string,
 
 
 export const getDownloadScanPlanQueryKey = (scanId?: string,
-    fmt?: 'markdown' | 'json' | 'renovate',) => {
+    fmt?: 'markdown' | 'json' | 'renovate' | 'fixer',) => {
     return [
     `/api/scans/${scanId}/plan/download/${fmt}`
     ] as const;
@@ -420,7 +420,7 @@ export const getDownloadScanPlanQueryKey = (scanId?: string,
 
     
 export const getDownloadScanPlanQueryOptions = <TData = Awaited<ReturnType<typeof downloadScanPlan>>, TError = ApiErrorResponse | HTTPValidationError>(scanId: string,
-    fmt: 'markdown' | 'json' | 'renovate', options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadScanPlan>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+    fmt: 'markdown' | 'json' | 'renovate' | 'fixer', options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadScanPlan>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -444,7 +444,7 @@ export type DownloadScanPlanQueryError = ApiErrorResponse | HTTPValidationError
 
 export function useDownloadScanPlan<TData = Awaited<ReturnType<typeof downloadScanPlan>>, TError = ApiErrorResponse | HTTPValidationError>(
  scanId: string,
-    fmt: 'markdown' | 'json' | 'renovate', options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadScanPlan>>, TError, TData>> & Pick<
+    fmt: 'markdown' | 'json' | 'renovate' | 'fixer', options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadScanPlan>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof downloadScanPlan>>,
           TError,
@@ -455,7 +455,7 @@ export function useDownloadScanPlan<TData = Awaited<ReturnType<typeof downloadSc
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useDownloadScanPlan<TData = Awaited<ReturnType<typeof downloadScanPlan>>, TError = ApiErrorResponse | HTTPValidationError>(
  scanId: string,
-    fmt: 'markdown' | 'json' | 'renovate', options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadScanPlan>>, TError, TData>> & Pick<
+    fmt: 'markdown' | 'json' | 'renovate' | 'fixer', options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadScanPlan>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof downloadScanPlan>>,
           TError,
@@ -466,7 +466,7 @@ export function useDownloadScanPlan<TData = Awaited<ReturnType<typeof downloadSc
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useDownloadScanPlan<TData = Awaited<ReturnType<typeof downloadScanPlan>>, TError = ApiErrorResponse | HTTPValidationError>(
  scanId: string,
-    fmt: 'markdown' | 'json' | 'renovate', options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadScanPlan>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+    fmt: 'markdown' | 'json' | 'renovate' | 'fixer', options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadScanPlan>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
@@ -475,7 +475,7 @@ export function useDownloadScanPlan<TData = Awaited<ReturnType<typeof downloadSc
 
 export function useDownloadScanPlan<TData = Awaited<ReturnType<typeof downloadScanPlan>>, TError = ApiErrorResponse | HTTPValidationError>(
  scanId: string,
-    fmt: 'markdown' | 'json' | 'renovate', options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadScanPlan>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+    fmt: 'markdown' | 'json' | 'renovate' | 'fixer', options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadScanPlan>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient 
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 

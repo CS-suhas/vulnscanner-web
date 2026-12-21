@@ -12,4 +12,5 @@ export interface AuthConfigResponse {
   client_id?: string;
   disable_local_fs?: boolean;
   admin_role?: string;
+  vulnfixer_url?: string;
 }

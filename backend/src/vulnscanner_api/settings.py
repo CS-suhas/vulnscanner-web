@@ -59,6 +59,8 @@ class Settings:
     # Logging
     log_format: str
     log_level: str
+    # External integrations
+    vulnfixer_url: str = ""
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -124,4 +126,5 @@ class Settings:
             oidc_required_role=os.environ.get("OIDC_REQUIRED_ROLE", "").strip(),
             log_format=os.environ.get("LOG_FORMAT", "text").strip().lower(),
             log_level=os.environ.get("LOG_LEVEL", "INFO").strip().upper(),
+            vulnfixer_url=os.environ.get("VULNFIXER_URL", "").strip().rstrip("/"),
         )

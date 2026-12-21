@@ -15,4 +15,5 @@ export const ScanDetailResponseReportFormatsItem = {
   markdown: 'markdown',
   sarif: 'sarif',
   cyclonedx: 'cyclonedx',
+  fixer: 'fixer',
 } as const;

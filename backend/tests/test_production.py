@@ -43,6 +43,7 @@ def _make_settings(tmp_path: Path, **overrides: Any) -> Settings:
         "oidc_required_role": "",
         "log_format": "json",
         "log_level": "INFO",
+        "vulnfixer_url": "",
     }
     defaults.update(overrides)
     return Settings(**defaults)
@@ -397,3 +398,21 @@ def test_pvc_auto_master_key_survives_restart(tmp_path: Path) -> None:
         docker_cfg = Path(os.environ["REGISTRY_AUTH_FILE"])
         parsed = json.loads(docker_cfg.read_text(encoding="utf-8"))
         assert "harbor.dev.internal" in parsed["auths"]
+
+
+def test_vulnfixer_url_exposed_in_runtime_config(tmp_path: Path, monkeypatch: Any) -> None:
+    """VULNFIXER_URL env var is normalized and exposed on /api/auth/config."""
+    monkeypatch.setenv("VULNFIXER_URL", "https://vulnfixer.example.com/ ")
+    env_settings = Settings.from_env()
+    assert env_settings.vulnfixer_url == "https://vulnfixer.example.com"
+
+    cfg = _make_settings(tmp_path, vulnfixer_url=env_settings.vulnfixer_url)
+    app = create_app(
+        factory=lambda config, on_event, cancel: FakeScanner(Plan(), config, on_event, cancel),
+        heartbeat=0.05,
+        settings=cfg,
+    )
+    with TestClient(app) as client:
+        auth_cfg = client.get("/api/auth/config").json()
+        assert auth_cfg["vulnfixer_url"] == "https://vulnfixer.example.com"
+

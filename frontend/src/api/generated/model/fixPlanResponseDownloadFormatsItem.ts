@@ -14,4 +14,5 @@ export const FixPlanResponseDownloadFormatsItem = {
   markdown: 'markdown',
   json: 'json',
   renovate: 'renovate',
+  fixer: 'fixer',
 } as const;

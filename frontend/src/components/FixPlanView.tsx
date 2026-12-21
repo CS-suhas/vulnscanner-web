@@ -32,6 +32,7 @@ import {
   useGetScanPlan,
 } from '../api/generated/plans/plans';
 import { ApiError, downloadAuthenticatedFile, planDownloadUrl } from '../api/mutator';
+import { useAuth } from '../auth/AuthProvider';
 import { readSearchParams, updateSearchParams } from '../utils/urlState';
 import { HelpTrigger } from './HelpTrigger';
 
@@ -43,7 +44,7 @@ interface FixPlanViewProps {
   onOpenHelp: (topicId: string) => void;
 }
 
-const VULNFIXER_URL: string =
+const FALLBACK_VULNFIXER_URL: string =
   (import.meta.env.VITE_VULNFIXER_URL as string | undefined) || 'http://127.0.0.1:5174';
 
 function encodeHandoffBase64(payload: unknown): string {
@@ -115,6 +116,7 @@ function formatImageSource(src: string): string {
 }
 
 export function FixPlanView({ scanId, scan, findings = [], onBack, onOpenHelp }: FixPlanViewProps) {
+  const { vulnfixerUrl } = useAuth();
   const queryClient = useQueryClient();
   const autoStartedRef = useRef<string | null>(null);
   const [activeTab, setActiveTab] = useState<PlanTab>(() => {
@@ -224,7 +226,7 @@ export function FixPlanView({ scanId, scan, findings = [], onBack, onOpenHelp }:
         },
       });
     }
-    const baseUrl = VULNFIXER_URL.replace(/\/+$/, '');
+    const baseUrl = (vulnfixerUrl || FALLBACK_VULNFIXER_URL).replace(/\/+$/, '');
     window.open(`${baseUrl}/#handoff=${encoded}`, '_blank', 'noopener,noreferrer');
   };
 

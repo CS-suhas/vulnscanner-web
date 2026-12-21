@@ -8,6 +8,7 @@ export interface AuthContextValue {
   oidcEnabled: boolean;
   isAuthenticated: boolean;
   user: UserInfoResponse | null;
+  vulnfixerUrl: string;
   login: () => Promise<void>;
   logout: () => Promise<void>;
 }
@@ -16,6 +17,7 @@ const AuthContext = createContext<AuthContextValue>({
   oidcEnabled: false,
   isAuthenticated: true,
   user: null,
+  vulnfixerUrl: '',
   login: async () => {},
   logout: async () => {},
 });
@@ -149,16 +151,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const oidcEnabled = Boolean(config?.enabled);
   const isAuthenticated = !oidcEnabled || Boolean(oidcUser && !oidcUser.expired);
+  const vulnfixerUrl = config?.vulnfixer_url ?? '';
 
   const value = useMemo<AuthContextValue>(
     () => ({
       oidcEnabled,
       isAuthenticated,
       user: me,
+      vulnfixerUrl,
       login,
       logout,
     }),
-    [oidcEnabled, isAuthenticated, me, login, logout],
+    [oidcEnabled, isAuthenticated, me, vulnfixerUrl, login, logout],
   );
 
   if (loading) {
