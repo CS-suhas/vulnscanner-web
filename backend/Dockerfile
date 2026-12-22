@@ -34,10 +34,11 @@ RUN pip install . \
 ENV HOME=/tmp/vulnscanner \
     XDG_CACHE_HOME=/data/cache \
     VULNSCANNER_DATA_DIR=/data \
-    VULNSCANNER_TMP_DIR=/tmp/vulnscanner
+    VULNSCANNER_TMP_DIR=/tmp/vulnscanner \
+    FORWARDED_ALLOW_IPS=127.0.0.1
 
 USER 10001:10001
 
 EXPOSE 8000
 
-CMD ["uvicorn", "vulnscanner_api.app:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips=*"]
+CMD ["uvicorn", "vulnscanner_api.app:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers"]

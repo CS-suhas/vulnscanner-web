@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ProgressEventSchema } from '../api/generated/model';
-import { scanEventsUrl } from '../api/mutator';
+import { createScanEventTicket } from '../api/generated/scans/scans';
+import { getAuthToken, scanEventsUrl } from '../api/mutator';
 
 export interface UseScanEventsResult {
   events: ProgressEventSchema[];
@@ -27,7 +28,9 @@ export function useScanEvents(
   useEffect(() => {
     if (!scanId) return;
 
-    const source = new EventSource(scanEventsUrl(scanId));
+    let cancelled = false;
+    let source: EventSource | null = null;
+    const controller = new AbortController();
 
     const handleProgress = (event: Event) => {
       try {
@@ -42,24 +45,51 @@ export function useScanEvents(
     };
 
     const handleDone = () => {
-      source.close();
+      source?.close();
       onFinishedRef.current();
     };
 
-    source.addEventListener('progress', handleProgress);
-    source.addEventListener('done', handleDone);
-
-    source.onerror = () => {
-      // EventSource automatically reconnects; if backend closed after completion, refresh state
-      if (source.readyState === EventSource.CLOSED) {
-        onFinishedRef.current();
+    async function connect() {
+      let ticket: string | undefined;
+      if (getAuthToken()) {
+        try {
+          const resp = await createScanEventTicket(scanId, { signal: controller.signal });
+          if (cancelled) return;
+          if (resp.status === 200) {
+            ticket = resp.data.ticket;
+          }
+        } catch {
+          if (!cancelled) {
+            onFinishedRef.current();
+          }
+          return;
+        }
       }
-    };
+
+      if (cancelled) return;
+
+      source = new EventSource(scanEventsUrl(scanId, ticket));
+      source.addEventListener('progress', handleProgress);
+      source.addEventListener('done', handleDone);
+
+      source.onerror = () => {
+        // EventSource automatically reconnects; if backend closed after completion, refresh state
+        if (source?.readyState === EventSource.CLOSED) {
+          onFinishedRef.current();
+        }
+      };
+    }
+
+    void connect();
 
     return () => {
-      source.removeEventListener('progress', handleProgress);
-      source.removeEventListener('done', handleDone);
-      source.close();
+      cancelled = true;
+      controller.abort();
+      if (source) {
+        source.removeEventListener('progress', handleProgress);
+        source.removeEventListener('done', handleDone);
+        source.close();
+      }
     };
   }, [scanId]);
 

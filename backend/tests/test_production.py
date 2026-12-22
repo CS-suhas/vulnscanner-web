@@ -43,6 +43,7 @@ def _make_settings(tmp_path: Path, **overrides: Any) -> Settings:
         "oidc_required_role": "",
         "log_format": "json",
         "log_level": "INFO",
+        "allow_anonymous_local": True,
         "vulnfixer_url": "",
     }
     defaults.update(overrides)
@@ -226,10 +227,30 @@ def test_keycloak_oidc_jwt_auth_and_rbac(tmp_path: Path) -> None:
         scan_id = created.json()["id"]
         _wait_done(client, scan_id, headers=user_hdr)
 
-        # SSE endpoint supports ?access_token= for browser EventSource
-        with client.stream("GET", f"/api/scans/{scan_id}/events?access_token={user_token}") as stream:
+        # SSE endpoint rejects ?access_token= query parameter
+        rejected = client.get(f"/api/scans/{scan_id}/events?access_token={user_token}")
+        assert rejected.status_code == 401
+
+        # SSE endpoint supports Authorization: Bearer header
+        with client.stream("GET", f"/api/scans/{scan_id}/events", headers=user_hdr) as stream:
             assert stream.status_code == 200
             assert "event: done" in "".join(stream.iter_text())
+
+        # SSE endpoint supports short-lived, single-use tickets bound to scan_id
+        ticket_resp = client.post(f"/api/scans/{scan_id}/events/ticket", headers=user_hdr)
+        assert ticket_resp.status_code == 200
+        ticket_body = ticket_resp.json()
+        assert ticket_body["expires_in"] == 30
+        ticket = ticket_body["ticket"]
+        assert isinstance(ticket, str) and len(ticket) >= 32
+
+        with client.stream("GET", f"/api/scans/{scan_id}/events?ticket={ticket}") as stream:
+            assert stream.status_code == 200
+            assert "event: done" in "".join(stream.iter_text())
+
+        # Replaying the same ticket fails with 401
+        replay = client.get(f"/api/scans/{scan_id}/events?ticket={ticket}")
+        assert replay.status_code == 401
 
         forbidden = client.post(
             "/api/credentials",
@@ -415,4 +436,168 @@ def test_vulnfixer_url_exposed_in_runtime_config(tmp_path: Path, monkeypatch: An
     with TestClient(app) as client:
         auth_cfg = client.get("/api/auth/config").json()
         assert auth_cfg["vulnfixer_url"] == "https://vulnfixer.example.com"
+
+
+def test_sse_ticket_scan_binding_and_expiry(tmp_path: Path) -> None:
+    private_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    public_key = private_key.public_key()
+    issuer = "https://keycloak.company.internal/realms/platform"
+    client_id = "vulnscanner-web"
+    cfg = _make_settings(
+        tmp_path,
+        oidc_enabled=True,
+        oidc_issuer_url=issuer,
+        oidc_client_id=client_id,
+        oidc_audience=client_id,
+        oidc_jwks_url=f"{issuer}/protocol/openid-connect/certs",
+    )
+    now = datetime.now(UTC)
+    token = jwt.encode(
+        {
+            "sub": "sub-alice",
+            "preferred_username": "alice",
+            "iss": issuer,
+            "aud": client_id,
+            "iat": int(now.timestamp()),
+            "exp": int((now + timedelta(minutes=15)).timestamp()),
+            "realm_access": {"roles": ["developer"]},
+        },
+        private_key,
+        algorithm="RS256",
+    )
+    hdr = {"Authorization": f"Bearer {token}"}
+
+    app = create_app(
+        factory=lambda config, on_event, cancel: FakeScanner(Plan(), config, on_event, cancel),
+        heartbeat=0.05,
+        settings=cfg,
+        jwk_client=_FakeJwkClient(public_key),  # type: ignore[arg-type]
+    )
+
+    with TestClient(app) as client:
+        scan1 = client.post("/api/scans", json={"kind": "image", "ref": "nginx:1.27"}, headers=hdr).json()["id"]
+        scan2 = client.post("/api/scans", json={"kind": "image", "ref": "alpine:3.20"}, headers=hdr).json()["id"]
+        _wait_done(client, scan1, headers=hdr)
+        _wait_done(client, scan2, headers=hdr)
+
+        # Ticket issued for scan1 must be rejected for scan2
+        ticket1 = client.post(f"/api/scans/{scan1}/events/ticket", headers=hdr).json()["ticket"]
+        wrong_scan = client.get(f"/api/scans/{scan2}/events?ticket={ticket1}")
+        assert wrong_scan.status_code == 401
+
+        # Expired ticket must be rejected with 401
+        app.state.ctx.verifier.sse_tickets.ttl_seconds = 0.01
+        expired_ticket = client.post(f"/api/scans/{scan1}/events/ticket", headers=hdr).json()["ticket"]
+        time.sleep(0.05)
+        expired_resp = client.get(f"/api/scans/{scan1}/events?ticket={expired_ticket}")
+        assert expired_resp.status_code == 401
+
+        # ?access_token= query parameter is always rejected
+        query_jwt = client.get(f"/api/scans/{scan1}/events?access_token={token}")
+        assert query_jwt.status_code == 401
+
+
+def test_generic_jwt_401_error_does_not_leak_details(tmp_path: Path) -> None:
+    private_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    other_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    public_key = private_key.public_key()
+    issuer = "https://keycloak.company.internal/realms/platform"
+    client_id = "vulnscanner-web"
+    cfg = _make_settings(
+        tmp_path,
+        oidc_enabled=True,
+        oidc_issuer_url=issuer,
+        oidc_client_id=client_id,
+        oidc_audience=client_id,
+        oidc_jwks_url=f"{issuer}/protocol/openid-connect/certs",
+    )
+    app = create_app(
+        factory=lambda config, on_event, cancel: FakeScanner(Plan(), config, on_event, cancel),
+        heartbeat=0.05,
+        settings=cfg,
+        jwk_client=_FakeJwkClient(public_key),  # type: ignore[arg-type]
+    )
+
+    now = datetime.now(UTC)
+    expired_token = jwt.encode(
+        {
+            "sub": "sub-bob",
+            "iss": issuer,
+            "aud": client_id,
+            "exp": int((now - timedelta(minutes=5)).timestamp()),
+        },
+        private_key,
+        algorithm="RS256",
+    )
+    wrong_sig_token = jwt.encode(
+        {
+            "sub": "sub-bob",
+            "iss": issuer,
+            "aud": client_id,
+            "exp": int((now + timedelta(minutes=5)).timestamp()),
+        },
+        other_key,
+        algorithm="RS256",
+    )
+
+    with TestClient(app) as client:
+        for bad_token in ("not-a-jwt", expired_token, wrong_sig_token):
+            resp = client.get("/api/scans", headers={"Authorization": f"Bearer {bad_token}"})
+            assert resp.status_code == 401
+            assert resp.json()["detail"] == "Invalid or expired access token"
+
+
+def test_anonymous_local_fails_closed_by_default(tmp_path: Path, monkeypatch: Any) -> None:
+    monkeypatch.delenv("OIDC_ENABLED", raising=False)
+    monkeypatch.delenv("VULNSCANNER_ALLOW_ANONYMOUS_LOCAL", raising=False)
+    env_cfg = Settings.from_env()
+    assert env_cfg.oidc_enabled is False
+    assert env_cfg.allow_anonymous_local is False
+
+    cfg = _make_settings(tmp_path, oidc_enabled=False, allow_anonymous_local=False)
+    app = create_app(
+        factory=lambda config, on_event, cancel: FakeScanner(Plan(), config, on_event, cancel),
+        heartbeat=0.05,
+        settings=cfg,
+    )
+    with TestClient(app) as client:
+        assert client.get("/api/health").status_code == 200
+        assert client.get("/api/auth/config").status_code == 200
+        assert client.get("/api/auth/me").status_code == 503
+        assert client.get("/api/scans").status_code == 503
+        assert client.get("/api/credentials").status_code == 503
+        assert client.get("/api/scans/nonexistent/events").status_code == 503
+
+
+def test_passphrase_master_key_pbkdf2_roundtrip(tmp_path: Path) -> None:
+    cfg = _make_settings(tmp_path, master_key="my-strong-arbitrary-passphrase")
+    app1 = create_app(
+        factory=lambda config, on_event, cancel: FakeScanner(Plan(), config, on_event, cancel),
+        heartbeat=0.05,
+        settings=cfg,
+    )
+    with TestClient(app1) as c1:
+        r = c1.post(
+            "/api/credentials",
+            json={
+                "name": "Passphrase Registry",
+                "kind": "docker_registry",
+                "host": "pbkdf2.registry.internal",
+                "username": "user",
+                "secret": "top-secret",
+            },
+        )
+        assert r.status_code == 201
+
+    app2 = create_app(
+        factory=lambda config, on_event, cancel: FakeScanner(Plan(), config, on_event, cancel),
+        heartbeat=0.05,
+        settings=cfg,
+    )
+    with TestClient(app2) as c2:
+        creds = c2.get("/api/credentials").json()
+        assert any(c["host"] == "pbkdf2.registry.internal" for c in creds)
+        docker_cfg = Path(os.environ["REGISTRY_AUTH_FILE"])
+        parsed = json.loads(docker_cfg.read_text(encoding="utf-8"))
+        assert "pbkdf2.registry.internal" in parsed["auths"]
 

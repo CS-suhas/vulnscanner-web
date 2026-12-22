@@ -522,6 +522,58 @@
         }
       }
     },
+    "/api/scans/{scan_id}/events/ticket": {
+      "post": {
+        "tags": [
+          "scans"
+        ],
+        "summary": "Create Scan Event Ticket",
+        "operationId": "createScanEventTicket",
+        "parameters": [
+          {
+            "name": "scan_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Scan Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SseTicketResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/scans/{scan_id}/events": {
       "get": {
         "tags": [
@@ -3103,6 +3155,24 @@
         },
         "type": "object",
         "title": "SeverityCountsSchema"
+      },
+      "SseTicketResponse": {
+        "properties": {
+          "ticket": {
+            "type": "string",
+            "title": "Ticket"
+          },
+          "expires_in": {
+            "type": "integer",
+            "title": "Expires In"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ticket",
+          "expires_in"
+        ],
+        "title": "SseTicketResponse"
       },
       "StackMemberSchema": {
         "properties": {

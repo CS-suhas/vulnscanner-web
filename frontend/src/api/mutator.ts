@@ -87,10 +87,9 @@ export function planDownloadUrl(scanId: string, format: string): string {
   return `${API_BASE}/api/scans/${encodeURIComponent(scanId)}/plan/download/${encodeURIComponent(format)}`;
 }
 
-export function scanEventsUrl(scanId: string): string {
+export function scanEventsUrl(scanId: string, ticket?: string): string {
   const base = `${API_BASE}/api/scans/${encodeURIComponent(scanId)}/events`;
-  const token = tokenProvider();
-  return token ? `${base}?access_token=${encodeURIComponent(token)}` : base;
+  return ticket ? `${base}?ticket=${encodeURIComponent(ticket)}` : base;
 }
 
 export async function downloadAuthenticatedFile(url: string, fallbackFilename: string): Promise<void> {

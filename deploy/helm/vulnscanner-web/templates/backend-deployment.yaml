@@ -62,6 +62,8 @@ spec:
             {{- end }}
             - name: VULNSCANNER_DISABLE_LOCAL_FS
               value: {{ .Values.backend.env.disableLocalFs | quote }}
+            - name: VULNSCANNER_ALLOW_ANONYMOUS_LOCAL
+              value: {{ .Values.backend.env.allowAnonymousLocal | quote }}
             - name: VULNSCANNER_MAX_CONCURRENT_SCANS
               value: {{ .Values.backend.env.maxConcurrentScans | quote }}
             - name: VULNSCANNER_MAX_SAVED_JOBS

@@ -30,6 +30,7 @@ import type {
   ScanCreateRequest,
   ScanDetailResponse,
   ScanSummaryItem,
+  SseTicketResponse,
   SubmitTagsRequest,
   SubmitValuesRequest
 } from '.././model';
@@ -895,6 +896,100 @@ export function useDownloadScanReport<TData = Awaited<ReturnType<typeof download
 
 
 /**
+ * @summary Create Scan Event Ticket
+ */
+export type createScanEventTicketResponse200 = {
+  data: SseTicketResponse
+  status: 200
+}
+
+export type createScanEventTicketResponse404 = {
+  data: ApiErrorResponse
+  status: 404
+}
+
+export type createScanEventTicketResponse422 = {
+  data: HTTPValidationError
+  status: 422
+}
+    
+export type createScanEventTicketResponseSuccess = (createScanEventTicketResponse200) & {
+  headers: Headers;
+};
+export type createScanEventTicketResponseError = (createScanEventTicketResponse404 | createScanEventTicketResponse422) & {
+  headers: Headers;
+};
+
+export type createScanEventTicketResponse = (createScanEventTicketResponseSuccess | createScanEventTicketResponseError)
+
+export const getCreateScanEventTicketUrl = (scanId: string,) => {
+
+
+  
+
+  return `/api/scans/${scanId}/events/ticket`
+}
+
+export const createScanEventTicket = async (scanId: string, options?: RequestInit): Promise<createScanEventTicketResponse> => {
+  
+  return apiFetch<createScanEventTicketResponse>(getCreateScanEventTicketUrl(scanId),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getCreateScanEventTicketMutationOptions = <TError = ApiErrorResponse | HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createScanEventTicket>>, TError,{scanId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createScanEventTicket>>, TError,{scanId: string}, TContext> => {
+
+const mutationKey = ['createScanEventTicket'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createScanEventTicket>>, {scanId: string}> = (props) => {
+          const {scanId} = props ?? {};
+
+          return  createScanEventTicket(scanId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateScanEventTicketMutationResult = NonNullable<Awaited<ReturnType<typeof createScanEventTicket>>>
+    
+    export type CreateScanEventTicketMutationError = ApiErrorResponse | HTTPValidationError
+
+    /**
+ * @summary Create Scan Event Ticket
+ */
+export const useCreateScanEventTicket = <TError = ApiErrorResponse | HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createScanEventTicket>>, TError,{scanId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createScanEventTicket>>,
+        TError,
+        {scanId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getCreateScanEventTicketMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * @summary Stream Scan Events
  */
 export type streamScanEventsResponse200 = {

@@ -182,7 +182,8 @@ def plan() -> Plan:
 
 
 @pytest.fixture
-def client(plan: Plan) -> Iterator[TestClient]:
+def client(plan: Plan, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
+    monkeypatch.setenv("VULNSCANNER_ALLOW_ANONYMOUS_LOCAL", "true")
     app = create_app(
         factory=lambda config, on_event, cancel: FakeScanner(plan, config, on_event, cancel),
         heartbeat=0.05,

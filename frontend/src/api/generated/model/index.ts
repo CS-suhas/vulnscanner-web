@@ -82,6 +82,7 @@ export * from './scanSummaryItemStatus';
 export * from './scanSummaryItemUncheckedCount';
 export * from './scanSummarySchema';
 export * from './severityCountsSchema';
+export * from './sseTicketResponse';
 export * from './stackMemberSchema';
 export * from './stackSchema';
 export * from './submitTagsRequest';

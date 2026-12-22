@@ -27,6 +27,7 @@ backend:
       memory: 2Gi
   env:
     disableLocalFs: true
+    allowAnonymousLocal: false
     maxConcurrentScans: 4
     maxSavedJobs: 200
     logFormat: json
@@ -112,7 +113,7 @@ ingress:
   #      - vulnscanner.company.internal
 
 networkPolicy:
-  enabled: false
+  enabled: true
   ingressNamespaceSelector: {}
 
 podSecurityContext:

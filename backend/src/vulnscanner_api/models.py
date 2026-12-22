@@ -50,6 +50,11 @@ class UserInfoResponse(BaseModel):
     is_admin: bool = False
 
 
+class SseTicketResponse(BaseModel):
+    ticket: str
+    expires_in: int
+
+
 class CredentialCreateRequest(BaseModel):
     name: str = Field(..., min_length=1, max_length=120, description="Display name for the credential")
     kind: CredentialKindLiteral = Field(

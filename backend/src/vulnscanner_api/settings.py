@@ -59,6 +59,8 @@ class Settings:
     # Logging
     log_format: str
     log_level: str
+    # Local development opt-in (anonymous admin when OIDC is disabled)
+    allow_anonymous_local: bool = False
     # External integrations
     vulnfixer_url: str = ""
 
@@ -126,5 +128,6 @@ class Settings:
             oidc_required_role=os.environ.get("OIDC_REQUIRED_ROLE", "").strip(),
             log_format=os.environ.get("LOG_FORMAT", "text").strip().lower(),
             log_level=os.environ.get("LOG_LEVEL", "INFO").strip().upper(),
+            allow_anonymous_local=_env_bool("VULNSCANNER_ALLOW_ANONYMOUS_LOCAL", False),
             vulnfixer_url=os.environ.get("VULNFIXER_URL", "").strip().rstrip("/"),
         )

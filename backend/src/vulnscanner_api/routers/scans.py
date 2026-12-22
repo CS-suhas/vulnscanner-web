@@ -16,6 +16,7 @@ from ..models import (
     ScanCreateRequest,
     ScanDetailResponse,
     ScanSummaryItem,
+    SseTicketResponse,
     SubmitTagsRequest,
     SubmitValuesRequest,
 )
@@ -225,6 +226,19 @@ def download_scan_report(scan_id: str, fmt: ReportFormat, ctx: Ctx) -> Response:
         media_type=ctype,
         headers={"Content-Disposition": f'attachment; filename="vulnscanner-{scan_id}.{ext}"'},
     )
+
+
+@router.post(
+    "/api/scans/{scan_id}/events/ticket",
+    response_model=SseTicketResponse,
+    responses={404: {"model": ApiErrorResponse}},
+    operation_id="createScanEventTicket",
+)
+def create_scan_event_ticket(scan_id: str, ctx: Ctx, user: AuthUser) -> SseTicketResponse:
+    if ctx.registry.get(scan_id) is None and ctx.db.get_scan(scan_id) is None:
+        raise HTTPException(status_code=404, detail=f"Scan '{scan_id}' not found.")
+    ticket, expires_in = ctx.verifier.sse_tickets.issue(user, scan_id=scan_id)
+    return SseTicketResponse(ticket=ticket, expires_in=expires_in)
 
 
 @router.get(

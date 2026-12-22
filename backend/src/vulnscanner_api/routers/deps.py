@@ -35,8 +35,8 @@ def get_current_user(request: Request, ctx: Annotated[AppContext, Depends(get_ct
     return ctx.verifier.authenticate_request(request)
 
 
-def get_stream_user(request: Request, ctx: Annotated[AppContext, Depends(get_ctx)]) -> User:
-    return ctx.verifier.authenticate_request(request, allow_query_token=True)
+def get_stream_user(scan_id: str, request: Request, ctx: Annotated[AppContext, Depends(get_ctx)]) -> User:
+    return ctx.verifier.authenticate_stream_request(request, scan_id=scan_id)
 
 
 def require_admin(request: Request, ctx: Annotated[AppContext, Depends(get_ctx)]) -> User:

@@ -52,7 +52,9 @@ def _build_fernet(master_key: str) -> Fernet:
     try:
         return Fernet(raw)
     except ValueError:
-        derived = base64.urlsafe_b64encode(hashlib.sha256(raw).digest())
+        derived = base64.urlsafe_b64encode(
+            hashlib.pbkdf2_hmac("sha256", raw, b"vulnscanner-api-fernet-v1", 600_000)
+        )
         return Fernet(derived)
 
 
