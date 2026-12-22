@@ -3,30 +3,20 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
 from typing import Any, Literal, cast
 
+from pydantic import BaseModel
 from vulnscanner import (
-    ChartInfo,
-    Component,
-    Counts,
     Deployment,
     Finding,
     HelmChartRef,
     Ignored,
-    ImageResult,
-    InspectImage,
     Inspection,
-    InspectWorkload,
     MissingTags,
     MissingValues,
-    Placeholder,
     Result,
     ScanError,
     Severity,
-    Stack,
-    StackMember,
-    Stage,
     Vulnerability,
     plan,
     renovate,
@@ -51,9 +41,7 @@ from .models import (
     GitOpsStageSchema,
     IgnoredSchema,
     ImageResultSchema,
-    InspectImageSchema,
     InspectionResponse,
-    InspectWorkloadSchema,
     MissingTagSchema,
     PlaceholderSchema,
     ProgressEventSchema,
@@ -67,11 +55,48 @@ from .models import (
     ScanSummarySchema,
     SeverityCountsSchema,
     SeverityName,
-    StackMemberSchema,
     StackSchema,
     UncheckedSchema,
     VulnerabilitySchema,
 )
+
+_EVENT_KINDS: frozenset[str] = frozenset({"phase", "step", "warning"})
+_SEVERITY_NAMES: frozenset[str] = frozenset({"CRITICAL", "HIGH", "MEDIUM", "LOW", "UNKNOWN"})
+
+
+def _from_obj[T: BaseModel](schema: type[T], obj: Any, **overrides: Any) -> T:
+    if not overrides:
+        return schema.model_validate(obj, from_attributes=True)
+    data = {name: getattr(obj, name) for name in schema.model_fields if name not in overrides}
+    data.update(overrides)
+    return schema.model_validate(data, from_attributes=True)
+
+
+def _event_kind(kind: str) -> EventKind:
+    return cast(EventKind, kind if kind in _EVENT_KINDS else "step")
+
+
+def _severity_name(severity: Severity) -> SeverityName:
+    name = severity.name
+    return cast(SeverityName, name if name in _SEVERITY_NAMES else "UNKNOWN")
+
+
+def _error_detail(exc: Exception) -> tuple[str, str | None]:
+    detail = str(exc) or type(exc).__name__
+    hint = exc.hint if isinstance(exc, ScanError) and exc.hint else None
+    return detail, hint
+
+
+def _serialize_vulnerability(v: Vulnerability) -> VulnerabilitySchema:
+    return _from_obj(VulnerabilitySchema, v, severity=_severity_name(v.severity))
+
+
+def _serialize_finding(f: Finding) -> FindingSchema:
+    return _from_obj(FindingSchema, f, vulnerability=_serialize_vulnerability(f.vulnerability))
+
+
+def _serialize_ignored(i: Ignored) -> IgnoredSchema:
+    return _from_obj(IgnoredSchema, i, vulnerability=_serialize_vulnerability(i.vulnerability))
 
 
 def job_status(job: Job) -> ScanStatus:
@@ -91,150 +116,24 @@ def job_status(job: Job) -> ScanStatus:
 
 def serialize_event(entry: Entry) -> ProgressEventSchema:
     ev = entry.event
-    kind: EventKind = cast(EventKind, ev.kind if ev.kind in ("phase", "step", "warning") else "step")
     return ProgressEventSchema(
         seq=entry.seq,
-        kind=kind,
+        kind=_event_kind(ev.kind),
         message=ev.message,
         current=ev.current,
         total=ev.total,
     )
 
 
-def serialize_counts(c: Counts) -> SeverityCountsSchema:
-    return SeverityCountsSchema(
-        critical=c.critical,
-        high=c.high,
-        medium=c.medium,
-        low=c.low,
-        unknown=c.unknown,
-    )
-
-
-def serialize_component(c: Component) -> ComponentSchema:
-    return ComponentSchema(
-        purl=c.purl,
-        name=c.name,
-        version=c.version,
-        ecosystem=c.ecosystem,
-        relation=c.relation,
-        resolved=c.resolved,
-        sources=list(c.sources),
-        source_package=c.source_package,
-        cpe=c.cpe,
-    )
-
-
-def serialize_vulnerability(v: Vulnerability) -> VulnerabilitySchema:
-    sev = v.severity.name if v.severity.name in ("CRITICAL", "HIGH", "MEDIUM", "LOW", "UNKNOWN") else "UNKNOWN"
-    return VulnerabilitySchema(
-        id=v.id,
-        summary=v.summary,
-        aliases=list(v.aliases),
-        upstream=list(v.upstream),
-        severity=cast(SeverityName, sev),
-        score=v.score,
-        vector=v.vector,
-        severity_source=v.severity_source,
-        fixed=list(v.fixed),
-        references=list(v.references),
-    )
-
-
-def serialize_finding(f: Finding) -> FindingSchema:
-    return FindingSchema(
-        component=serialize_component(f.component),
-        vulnerability=serialize_vulnerability(f.vulnerability),
-    )
-
-
-def serialize_ignored(i: Ignored) -> IgnoredSchema:
-    return IgnoredSchema(
-        component=serialize_component(i.component),
-        vulnerability=serialize_vulnerability(i.vulnerability),
-        reason=i.reason,
-        until=i.until,
-    )
-
-
-def serialize_image(img: ImageResult) -> ImageResultSchema:
-    return ImageResultSchema(
-        ref=img.ref,
-        requested=img.requested,
-        digest=img.digest,
-        origins=list(img.origins),
-        packages=img.packages,
-        error=img.error,
-        hint=img.hint,
-        helm_chart=img.helm_chart,
-    )
-
-
-def serialize_member(m: StackMember) -> StackMemberSchema:
-    return StackMemberSchema(
-        name=m.name,
-        kind=m.kind,
-        image=m.image,
-        requested=m.requested,
-        packages=m.packages,
-        counts=serialize_counts(m.counts),
-        error=m.error,
-        hint=m.hint,
-        tag_from=m.tag_from,
-        tag_key=m.tag_key,
-        needs_tag=m.needs_tag,
-        app_version=m.app_version,
-        test=m.test,
-    )
-
-
-def serialize_placeholder(p: Placeholder) -> PlaceholderSchema:
-    return PlaceholderSchema(
-        token=p.token,
-        name=p.name,
-        images=list(p.images),
-        value=p.value,
-        suggestions=list(p.suggestions),
-    )
-
-
-def serialize_stack(stack: Stack) -> StackSchema:
-    return StackSchema(
-        name=stack.name,
-        rendered=stack.rendered,
-        members=[serialize_member(m) for m in stack.members],
-        placeholders=[serialize_placeholder(p) for p in stack.placeholders],
-        gitops=stack.gitops,
-    )
-
-
-def serialize_chart(c: ChartInfo) -> ChartInfoSchema:
-    return ChartInfoSchema(
-        path=c.path,
-        name=c.name,
-        version=c.version,
-        dependencies=list(c.dependencies),
-    )
-
-
 def serialize_result(res: Result, fail_on: Severity | None, fail_on_unchecked: bool) -> ScanResultSchema:
     raw = res.summary(fail_on, fail_on_unchecked)
-    raw_counts = raw["counts"]
     summary = ScanSummarySchema(
         packages=raw["packages"],
         findings=raw["findings"],
         affected_packages=raw["affectedPackages"],
-        counts=SeverityCountsSchema(
-            critical=raw_counts["critical"],
-            high=raw_counts["high"],
-            medium=raw_counts["medium"],
-            low=raw_counts["low"],
-            unknown=raw_counts["unknown"],
-        ),
+        counts=SeverityCountsSchema.model_validate(raw["counts"]),
         ignored=raw["ignored"],
-        unchecked=[
-            UncheckedSchema(target=u["target"], error=u["error"], hint=u.get("hint", "")) for u in raw["unchecked"]
-        ],
+        unchecked=[UncheckedSchema.model_validate(u) for u in raw["unchecked"]],
         fail_on=raw["failOn"],
         fail_on_unchecked=raw["failOnUnchecked"],
         at_or_above_fail_on=raw["atOrAboveFailOn"],
@@ -248,19 +147,18 @@ def serialize_result(res: Result, fail_on: Severity | None, fail_on_unchecked: b
         root=res.root,
         started_at=res.started_at,
         duration_ms=res.duration_ms,
-        components=[serialize_component(c) for c in res.components],
-        findings=[serialize_finding(f) for f in ordered_findings],
-        ignored=[serialize_ignored(i) for i in res.ignored],
-        images=[serialize_image(i) for i in res.images],
-        stack=serialize_stack(res.stack) if res.stack else None,
-        charts=[serialize_chart(c) for c in res.charts],
+        components=[_from_obj(ComponentSchema, c) for c in res.components],
+        findings=[_serialize_finding(f) for f in ordered_findings],
+        ignored=[_serialize_ignored(i) for i in res.ignored],
+        images=[_from_obj(ImageResultSchema, i) for i in res.images],
+        stack=_from_obj(StackSchema, res.stack) if res.stack else None,
+        charts=[_from_obj(ChartInfoSchema, c) for c in res.charts],
         warnings=list(res.warnings),
         summary=summary,
     )
 
 
 def serialize_job_summary(job: Job) -> ScanSummaryItem:
-    status = job_status(job)
     out = job.outcome
     findings_count: int | None = None
     unchecked_count: int | None = None
@@ -274,7 +172,7 @@ def serialize_job_summary(job: Job) -> ScanSummaryItem:
         id=job.id,
         kind=job.request.kind,
         target=job.request.target,
-        status=status,
+        status=job_status(job),
         findings_count=findings_count,
         unchecked_count=unchecked_count,
         gate_failed=gate_failed,
@@ -282,9 +180,7 @@ def serialize_job_summary(job: Job) -> ScanSummaryItem:
 
 
 def serialize_job_detail(job: Job) -> ScanDetailResponse:
-    status = job_status(job)
     out = job.outcome
-    events = [serialize_event(e) for e in job.snapshot_events()]
     result: ScanResultSchema | None = None
     missing_tags: list[MissingTagSchema] = []
     missing_placeholders: list[PlaceholderSchema] = []
@@ -296,43 +192,22 @@ def serialize_job_detail(job: Job) -> ScanDetailResponse:
         if out.result is not None:
             result = serialize_result(out.result, out.fail_on, out.fail_on_unchecked)
         elif isinstance(out.error, MissingValues):
-            missing_placeholders = [serialize_placeholder(p) for p in out.error.placeholders]
-            missing_tags = [
-                MissingTagSchema(
-                    name=m.name,
-                    image=m.image,
-                    tag_key=m.tag_key,
-                    app_version=m.app_version,
-                    tags=list(m.tags),
-                )
-                for m in out.error.tags
-            ]
-            error = str(out.error)
-            error_hint = out.error.hint or None
+            missing_placeholders = [_from_obj(PlaceholderSchema, p) for p in out.error.placeholders]
+            missing_tags = [_from_obj(MissingTagSchema, m) for m in out.error.tags]
+            error, error_hint = _error_detail(out.error)
         elif isinstance(out.error, MissingTags):
-            missing_tags = [
-                MissingTagSchema(
-                    name=m.name,
-                    image=m.image,
-                    tag_key=m.tag_key,
-                    app_version=m.app_version,
-                    tags=list(m.tags),
-                )
-                for m in out.error.members
-            ]
-            error = str(out.error)
-            error_hint = out.error.hint or None
+            missing_tags = [_from_obj(MissingTagSchema, m) for m in out.error.members]
+            error, error_hint = _error_detail(out.error)
         elif out.error is not None and not out.cancelled:
             helm_chart_ref = isinstance(out.error, HelmChartRef)
-            error = str(out.error) or type(out.error).__name__
-            error_hint = out.error.hint if isinstance(out.error, ScanError) and out.error.hint else None
+            error, error_hint = _error_detail(out.error)
 
     return ScanDetailResponse(
         id=job.id,
-        status=status,
+        status=job_status(job),
         target=job.request.target,
         request=job.request.to_schema(),
-        events=events,
+        events=[serialize_event(e) for e in job.snapshot_events()],
         result=result,
         missing_tags=missing_tags,
         missing_placeholders=missing_placeholders,
@@ -342,61 +217,21 @@ def serialize_job_detail(job: Job) -> ScanDetailResponse:
     )
 
 
-def serialize_stage(stage: Stage, current_dir: Path | None = None) -> GitOpsStageSchema:
-    return GitOpsStageSchema(
-        name=stage.name,
-        dir=str(stage.dir),
-        values=stage.values,
-        values_spec=stage.values_spec,
-        chart=stage.chart,
-        version=stage.version,
-        issue=stage.issue,
-        is_current=current_dir is not None and stage.dir == current_dir,
-    )
-
-
 def serialize_deployment(dep: Deployment) -> GitOpsDeploymentSchema:
-    return GitOpsDeploymentSchema(
-        product=dep.product,
-        dir=str(dep.dir),
-        chart=dep.chart,
-        local_chart=dep.local_chart,
-        subchart=dep.subchart,
-        stages=[serialize_stage(s, dep.current) for s in dep.stages],
-    )
-
-
-def serialize_inspect_image(img: InspectImage) -> InspectImageSchema:
-    return InspectImageSchema(
-        ref=img.ref,
-        status=img.status,
-        members=list(img.members),
-        hint=img.hint,
-        digest=img.digest,
-        tag_key=img.tag_key,
-        app_version=img.app_version,
-        test=img.test,
-        tags=list(img.tags),
-        similar=list(img.similar),
-    )
-
-
-def serialize_inspect_workload(w: InspectWorkload) -> InspectWorkloadSchema:
-    return InspectWorkloadSchema(
-        name=w.name,
-        status=w.status,
-        containers=list(w.containers),
-    )
+    stages = [
+        _from_obj(
+            GitOpsStageSchema,
+            stage,
+            dir=str(stage.dir),
+            is_current=dep.current is not None and stage.dir == dep.current,
+        )
+        for stage in dep.stages
+    ]
+    return _from_obj(GitOpsDeploymentSchema, dep, dir=str(dep.dir), stages=stages)
 
 
 def serialize_inspection(ins: Inspection) -> InspectionResponse:
-    return InspectionResponse(
-        stack=serialize_stack(ins.stack),
-        images=[serialize_inspect_image(i) for i in ins.images],
-        workloads=[serialize_inspect_workload(w) for w in ins.workloads],
-        warnings=list(ins.warnings),
-        chart_info=[serialize_chart(c) for c in ins.chart_info],
-    )
+    return _from_obj(InspectionResponse, ins)
 
 
 def fix_plan_status(fix: Fix) -> FixPlanStatus:
@@ -413,39 +248,8 @@ def serialize_fix_plan_data(p: plan.Plan) -> FixPlanDataSchema:
     raw = reports.plan.summary(p)
     return FixPlanDataSchema(
         root=p.root,
-        steps=[
-            FixStepSchema(
-                ecosystem=s.ecosystem,
-                name=s.name,
-                current=s.current,
-                target=s.target,
-                kind=s.kind,
-                severity=cast(SeverityName, s.severity.name),
-                files=list(s.files),
-                sources=list(s.sources),
-                fixes=list(s.fixes),
-                remaining=list(s.remaining),
-                added=list(s.added),
-                checked=list(s.checked),
-                next_major=s.next_major,
-            )
-            for s in p.steps
-        ],
-        not_planned=[
-            FixNotPlannedSchema(
-                ecosystem=n.ecosystem,
-                name=n.name,
-                version=n.version,
-                reason=n.reason,
-                hint=n.hint,
-                severity=cast(SeverityName, n.severity.name),
-                advisories=list(n.advisories),
-                sources=list(n.sources),
-                target=n.target,
-                next_major=n.next_major,
-            )
-            for n in p.not_planned
-        ],
+        steps=[_from_obj(FixStepSchema, s, severity=_severity_name(s.severity)) for s in p.steps],
+        not_planned=[_from_obj(FixNotPlannedSchema, n, severity=_severity_name(n.severity)) for n in p.not_planned],
         warnings=list(p.warnings),
         summary=FixPlanSummarySchema(
             steps=raw["steps"],
@@ -458,19 +262,17 @@ def serialize_fix_plan_data(p: plan.Plan) -> FixPlanDataSchema:
 
 
 def serialize_fix_plan(job: Job, fix: Fix) -> FixPlanResponse:
-    status = fix_plan_status(fix)
     error: str | None = None
     error_hint: str | None = None
     plan_data: FixPlanDataSchema | None = None
     if fix.plan is not None:
         plan_data = serialize_fix_plan_data(fix.plan)
     elif fix.error is not None and not fix.cancelled:
-        error = str(fix.error) or type(fix.error).__name__
-        error_hint = fix.error.hint if isinstance(fix.error, ScanError) and fix.error.hint else None
+        error, error_hint = _error_detail(fix.error)
     return FixPlanResponse(
         scan_id=job.id,
         target=job.request.target,
-        status=status,
+        status=fix_plan_status(fix),
         plan=plan_data,
         error=error,
         error_hint=error_hint,
@@ -497,35 +299,30 @@ def deserialize_scan_summary(row: dict[str, Any]) -> ScanSummaryItem:
 
 
 def deserialize_scan_detail(row: dict[str, Any], event_rows: list[dict[str, Any]]) -> ScanDetailResponse:
-    req_schema = ScanCreateRequest.model_validate_json(str(row["request_json"]))
     result_raw = row.get("result_json")
-    result = ScanResultSchema.model_validate_json(str(result_raw)) if result_raw else None
-    missing_tags = [
-        MissingTagSchema.model_validate(item) for item in json.loads(str(row.get("missing_tags_json") or "[]"))
-    ]
-    missing_placeholders = [
-        PlaceholderSchema.model_validate(item)
-        for item in json.loads(str(row.get("missing_placeholders_json") or "[]"))
-    ]
-    events = [
-        ProgressEventSchema(
-            seq=int(ev["seq"]),
-            kind=cast(EventKind, ev["kind"] if ev["kind"] in ("phase", "step", "warning") else "step"),
-            message=str(ev["message"]),
-            current=int(ev["current"] or 0),
-            total=int(ev["total"] or 0),
-        )
-        for ev in event_rows
-    ]
     return ScanDetailResponse(
         id=str(row["id"]),
         status=cast(ScanStatus, row["status"]),
         target=str(row["target"]),
-        request=req_schema,
-        events=events,
-        result=result,
-        missing_tags=missing_tags,
-        missing_placeholders=missing_placeholders,
+        request=ScanCreateRequest.model_validate_json(str(row["request_json"])),
+        events=[
+            ProgressEventSchema(
+                seq=int(ev["seq"]),
+                kind=_event_kind(str(ev["kind"])),
+                message=str(ev["message"]),
+                current=int(ev["current"] or 0),
+                total=int(ev["total"] or 0),
+            )
+            for ev in event_rows
+        ],
+        result=ScanResultSchema.model_validate_json(str(result_raw)) if result_raw else None,
+        missing_tags=[
+            MissingTagSchema.model_validate(item) for item in json.loads(str(row.get("missing_tags_json") or "[]"))
+        ],
+        missing_placeholders=[
+            PlaceholderSchema.model_validate(item)
+            for item in json.loads(str(row.get("missing_placeholders_json") or "[]"))
+        ],
         helm_chart_ref=bool(row.get("helm_chart_ref")),
         error=row.get("error"),
         error_hint=row.get("error_hint"),
@@ -534,12 +331,11 @@ def deserialize_scan_detail(row: dict[str, Any], event_rows: list[dict[str, Any]
 
 def deserialize_fix_plan(scan_row: dict[str, Any], plan_row: dict[str, Any]) -> FixPlanResponse:
     plan_raw = plan_row.get("plan_json")
-    plan_data = FixPlanDataSchema.model_validate_json(str(plan_raw)) if plan_raw else None
     return FixPlanResponse(
         scan_id=str(plan_row["scan_id"]),
         target=str(scan_row["target"]),
         status=cast(FixPlanStatus, plan_row["status"]),
-        plan=plan_data,
+        plan=FixPlanDataSchema.model_validate_json(str(plan_raw)) if plan_raw else None,
         error=plan_row.get("error"),
         error_hint=plan_row.get("error_hint"),
     )
@@ -559,15 +355,4 @@ def deserialize_saved_scan(row: dict[str, Any]) -> SavedScanResponse:
 
 
 def serialize_credential(rec: CredentialRecord) -> CredentialSummaryResponse:
-    return CredentialSummaryResponse(
-        id=rec.id,
-        name=rec.name,
-        kind=rec.kind,
-        host=rec.host,
-        username=rec.username,
-        source=rec.source,
-        extra=dict(rec.extra),
-        created_by=rec.created_by,
-        created_at=rec.created_at,
-        updated_at=rec.updated_at,
-    )
+    return _from_obj(CredentialSummaryResponse, rec)

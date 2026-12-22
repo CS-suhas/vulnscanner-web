@@ -10,10 +10,10 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 from pytest import MonkeyPatch
+from vulnscanner import is_valid_git_url, rewrite_clone_url
 
 import vulnscanner_api.jobs as jobs_mod
 from conftest import Plan
-from vulnscanner_api.git_clone import is_valid_git_url, rewrite_clone_url
 
 
 def wait_for_status(client: TestClient, scan_id: str, expected: set[str], timeout: float = 5.0) -> dict[str, object]:

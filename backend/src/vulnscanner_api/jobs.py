@@ -23,12 +23,13 @@ from vulnscanner import (
     Result,
     Severity,
     StackOptions,
+    clone_repository,
     plan,
     reports,
+    resolve_subpath,
 )
 
 from .db import Database
-from .git_clone import clone_repository, resolve_subpath
 from .validation import ScanRequest
 
 logger = logging.getLogger("vulnscanner_api.jobs")

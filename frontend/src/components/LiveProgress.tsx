@@ -1,7 +1,7 @@
 import { AlertTriangle, CheckCircle2, Loader2, OctagonX, Terminal } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
-import type { ProgressEventSchema, ScanDetailResponse } from '../api/generated/model';
-import { scanEventsUrl } from '../api/mutator';
+import { useEffect, useRef } from 'react';
+import type { ScanDetailResponse } from '../api/generated/model';
+import { useScanEvents } from '../hooks/useScanEvents';
 
 interface LiveProgressProps {
   scan: ScanDetailResponse;
@@ -11,56 +11,16 @@ interface LiveProgressProps {
 }
 
 export function LiveProgress({ scan, onScanFinished, onCancel, isCancelling }: LiveProgressProps) {
-  const [events, setEvents] = useState<ProgressEventSchema[]>(scan.events ?? []);
+  const { events, latestPhase, latestWithTotal, progressPct } = useScanEvents(
+    scan.id,
+    scan.events,
+    onScanFinished,
+  );
   const logEndRef = useRef<HTMLDivElement | null>(null);
-
-  useEffect(() => {
-    setEvents(scan.events ?? []);
-  }, [scan.id]);
-
-  useEffect(() => {
-    const source = new EventSource(scanEventsUrl(scan.id));
-
-    source.addEventListener('progress', (event) => {
-      try {
-        const parsed = JSON.parse((event as MessageEvent).data) as ProgressEventSchema;
-        setEvents((prev) => {
-          if (prev.some((e) => e.seq === parsed.seq)) return prev;
-          return [...prev, parsed];
-        });
-      } catch {
-        // Ignore malformed chunks
-      }
-    });
-
-    source.addEventListener('done', () => {
-      source.close();
-      onScanFinished();
-    });
-
-    source.onerror = () => {
-      // EventSource automatically reconnects; if backend closed after completion, refresh state
-      if (source.readyState === EventSource.CLOSED) {
-        onScanFinished();
-      }
-    };
-
-    return () => {
-      source.close();
-    };
-  }, [scan.id, onScanFinished]);
 
   useEffect(() => {
     logEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }, [events.length]);
-
-  const latestWithTotal = [...events].reverse().find((e) => (e.total ?? 0) > 0);
-  const progressPct =
-    latestWithTotal && (latestWithTotal.total ?? 0) > 0
-      ? Math.min(100, Math.round(((latestWithTotal.current ?? 0) / (latestWithTotal.total ?? 1)) * 100))
-      : null;
-
-  const latestPhase = [...events].reverse().find((e) => e.kind === 'phase');
 
   return (
     <div className="space-y-4">
