@@ -8,6 +8,7 @@ metadata:
 spec:
   # SQLite on a ReadWriteOnce PVC requires a single writer pod and Recreate rollout strategy.
   replicas: 1
+  revisionHistoryLimit: {{ .Values.revisionHistoryLimit }}
   strategy:
     type: Recreate
   selector:

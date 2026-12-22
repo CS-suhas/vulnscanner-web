@@ -5,6 +5,7 @@
 imagePullSecrets: []
 nameOverride: ""
 fullnameOverride: ""
+revisionHistoryLimit: 0
 
 serviceAccount:
   create: true
